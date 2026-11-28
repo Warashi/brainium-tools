@@ -107,9 +107,13 @@ var nextCommand = command{
 		if err != nil {
 			return err
 		}
+		var ended []string
+		for _, t := range ts.Ended(c.env.Now) {
+			ended = append(ended, fmt.Sprintf("ended: %s %s", t.ID, t.Heading()))
+		}
 		p := ts.Pick(c.env.Now, keep)
 		if p.Status == orgtask.None {
-			_, err := fmt.Fprintln(c.out, "status: none")
+			_, err := fmt.Fprintln(c.out, strings.Join(append([]string{"status: none"}, ended...), "\n"))
 			return err
 		}
 		if p.FromSomeday {
@@ -124,7 +128,7 @@ var nextCommand = command{
 				return err
 			}
 		}
-		return printTask(c.out, string(p.Status), p.Task, p.Status != orgtask.StaleWorking)
+		return printTask(c.out, string(p.Status), p.Task, p.Status != orgtask.StaleWorking, ended...)
 	},
 }
 
@@ -332,14 +336,17 @@ func linkDescription(s string) string {
 }
 
 // printTask は task を「key: 値」の行と、空行に続く subtree の本文で出
-// す。
-func printTask(w io.Writer, status string, t *orgtask.Task, withText bool) error {
+// す。extra は「key: 値」の行の末尾に足す行。
+func printTask(w io.Writer, status string, t *orgtask.Task, withText bool, extra ...string) error {
 	var b strings.Builder
 	fmt.Fprintf(&b, "status: %s\nid: %s\ntitle: %s\nlines: %s:%d-%d\n", status, t.ID, t.Heading(), orgtask.TasksFile, t.Line, t.EndLine)
 	for _, key := range []string{"REPO", "CURRENT_STEP", "WORKING"} {
 		if v := t.Props[key]; v != "" {
 			fmt.Fprintf(&b, "%s: %s\n", strings.ToLower(key), v)
 		}
+	}
+	for _, line := range extra {
+		b.WriteString(line + "\n")
 	}
 	if withText {
 		b.WriteString("\n" + strings.TrimRight(t.Text, "\n") + "\n")

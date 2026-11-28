@@ -158,6 +158,21 @@ func (ts *Tasks) Pick(now time.Time, keep []string) Pick {
 	return Pick{Status: None}
 }
 
+// Ended は Next と Someday の未完了の task のうち、SCHEDULED の時刻の範
+// 囲が now より前に終わったものを文書の順に返す。Pick はこれらを外すの
+// で、付け直されるまで候補に出てこない。:WORKING: 付きは除く。
+func (ts *Tasks) Ended(now time.Time) []*Task {
+	var ended []*Task
+	for _, section := range []string{NextSection, SomedaySection} {
+		for _, t := range ts.children(section) {
+			if t.open() && t.Props["WORKING"] == "" && t.scheduledEnded(now) {
+				ended = append(ended, t)
+			}
+		}
+	}
+	return ended
+}
+
 func found(t *Task, fromSomeday bool) Pick {
 	if t.Props["REPO"] == "" {
 		return Pick{Status: NeedRepo, Task: t, FromSomeday: fromSomeday}

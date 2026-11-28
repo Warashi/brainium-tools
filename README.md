@@ -130,7 +130,10 @@ $ orgtask unwork <ID>
 の `:WORKING:` は見ない。`Next` に候補が無ければ `Someday` の先頭を `Next` の末尾へ移す。出力の
 `status:` は `candidate`・`need-repo`(`:REPO:` が無い)・
 `stale-working`(今日より前の `:WORKING:` がある)・`none` のどれかで、
-task を出すときは `lines:` に `tasks.org` の行範囲を添える。`:REPO:` の
+task を出すときは `lines:` に `tasks.org` の行範囲を添える。時刻の範囲
+の終わりを過ぎて外した `Next` / `Someday` の task は、付け直されるまで
+候補に出てこないので、どの `status:` でも 1 件ずつ `ended: <ID> <見出し>` で
+知らせる。`:REPO:` の
 `-` はリポジトリが要らないことを表し、どの task とも重ならない。
 
 書くサブコマンドは、書いたファイルだけを定型のメッセージでコミットする。

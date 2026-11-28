@@ -3,6 +3,7 @@ package orgtask
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -147,6 +148,27 @@ func TestPickTakesTasksScheduledAtAPassedTime(t *testing.T) {
 		if got.Task == nil || got.Task.ID != "s" {
 			t.Errorf("SCHEDULED: %s の Pick = %s %v, want s", ts, got.Status, got.Task)
 		}
+	}
+}
+
+func TestEndedListsOpenTasksWhoseScheduledRangeHasEnded(t *testing.T) {
+	src := header +
+		task("TODO ended", "ended", "SCHEDULED: <2026-11-17 Tue 09:00-10:00 .+1d>") +
+		task("TODO today", "today", "SCHEDULED: <2026-11-18 Wed 7:00-8:59>") +
+		task("TODO running", "running", "SCHEDULED: <2026-11-18 Wed 08:00-09:00>") +
+		task("TODO no-range", "no-range", "SCHEDULED: <2026-11-17 Tue 09:00>") +
+		task("DONE closed", "closed", "SCHEDULED: <2026-11-17 Tue 09:00-10:00>") +
+		task("TODO working", "working", "SCHEDULED: <2026-11-17 Tue 09:00-10:00>", ":WORKING: [2026-11-18 Wed 08:00]") +
+		"\n* Someday\n:PROPERTIES:\n:ID:       sec-someday\n:END:\n" +
+		task("TODO later", "later", "SCHEDULED: <2026-11-16 Mon 13:00-14:00>") +
+		"\n* Waiting\n:PROPERTIES:\n:ID:       sec-waiting\n:END:\n" +
+		task("TODO waiting", "waiting", "SCHEDULED: <2026-11-16 Mon 13:00-14:00>")
+	var got []string
+	for _, e := range load(t, src).Ended(wednesday) {
+		got = append(got, e.ID)
+	}
+	if want := []string{"ended", "today", "later"}; !slices.Equal(got, want) {
+		t.Errorf("Ended = %v, want %v", got, want)
 	}
 }
 

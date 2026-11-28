@@ -204,6 +204,22 @@ func TestNextPromotesFromSomeday(t *testing.T) {
 	}
 }
 
+func TestNextReportsTasksWhoseScheduledRangeHasEnded(t *testing.T) {
+	src := strings.Replace(tasks, "** TODO いつか\n", "** TODO いつか\nSCHEDULED: <2026-11-17 Tue 13:00-14:00>\n", 1)
+	c, out := newRepo(t, src)
+	c.mustRun(t, "next")
+	if !strings.HasPrefix(out.String(), "status: candidate\nid: t-article\ntitle: 記事を書く\nlines: tasks.org:7-12\nrepo: github.com/x/blog\nended: t-someday いつか\n\n") {
+		t.Errorf("next:\n%s", out)
+	}
+	none := strings.Replace(src, "** TODO [#A] 記事を書く", "** DONE [#A] 記事を書く", 1)
+	none = strings.Replace(none, "** TODO 毎日の掃除", "** DONE 毎日の掃除", 1)
+	c, out = newRepo(t, none)
+	c.mustRun(t, "next")
+	if out.String() != "status: none\nended: t-someday いつか\n" {
+		t.Errorf("候補が無いときの next:\n%s", out)
+	}
+}
+
 func TestStaleWorkingIsAskedThenKeptOrDropped(t *testing.T) {
 	src := strings.Replace(tasks, ":REPO:     github.com/x/blog", ":REPO:     github.com/x/blog\n:WORKING:  [2026-11-17 Tue 20:00]", 1)
 	c, out := newRepo(t, src)
