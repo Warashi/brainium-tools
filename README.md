@@ -40,12 +40,12 @@ $ nix run github:Warashi/brainium-tools#notesearch -- <query>
 - `tasks.org` — TODO 管理。`tasks.org_archive` は ID の供給元としてだけ読む
 - `journal/<YYYY>/<YYYY-MM-DD>.org` — デイリーノート
 - `notes/` — 恒久ノート。フラット配置で、ファイル名は英語の kebab-case
-- `work/` — 進行中の作業ファイル。配置と命名は `notes/` と同じ
+- `work/` — 進行中の作業ファイル。命名は `notes/` と同じで、task ごとに `work/<slug>/` を 1 段だけ置ける
 
 ## orglint が検査する規約
 
 - ID の重複と `id:` リンク先の存在
-- ファイル配置と命名規則。`notes/` と `work/` には org 以外も含めてサブディレクトリを置かない
+- ファイル配置と命名規則。org 以外も含めて、`notes/` にはサブディレクトリを置かず、`work/` には kebab-case のサブディレクトリを 1 段まで置く
 - `README.org` を除く全ファイルのファイルレベル `:ID:` と `#+title:`
 - `inbox.org` の capture 見出しの `:ID:` と `:CAPTURED:`
 - `notes/` の成熟度。`:STATUS:` は `draft` / `stable` / `deprecated` の

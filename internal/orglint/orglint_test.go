@@ -206,9 +206,23 @@ func TestRun(t *testing.T) {
 		}
 	})
 
-	t.Run("work/ のサブディレクトリを報告する", func(t *testing.T) {
-		got := run(t, map[string]string{"work/sub/pr-triage.org": "#+title: x\n"})
-		assertProblem(t, got, "work/sub/pr-triage.org", "サブディレクトリ")
+	t.Run("work/<slug>/ 直下の kebab-case の org ファイルを許可する", func(t *testing.T) {
+		got := run(t, map[string]string{
+			"work/pr-triage/ledger.org": ":PROPERTIES:\n:ID: aaaaaaaa-0000-0000-0000-000000000002\n:END:\n#+title: x\n",
+		})
+		if len(got) != 0 {
+			t.Errorf("want no problems, got %v", got)
+		}
+	})
+
+	t.Run("work/<slug>/ の下のサブディレクトリを報告する", func(t *testing.T) {
+		got := run(t, map[string]string{"work/pr-triage/sub/ledger.org": "#+title: x\n"})
+		assertProblem(t, got, "work/pr-triage/sub/ledger.org", "サブディレクトリ")
+	})
+
+	t.Run("work/<slug>/ の kebab-case でないファイル名を報告する", func(t *testing.T) {
+		got := run(t, map[string]string{"work/pr-triage/PR_ledger.org": "#+title: x\n"})
+		assertProblem(t, got, "work/pr-triage/PR_ledger.org", "kebab-case")
 	})
 
 	t.Run("work/ の kebab-case でないファイル名を報告する", func(t *testing.T) {

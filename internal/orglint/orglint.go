@@ -354,9 +354,9 @@ func checkPlacement(f orgFile) []Problem {
 		}
 		return []Problem{{Path: f.path, Message: "ルート直下の org ファイル名は kebab-case にする"}}
 	case strings.HasPrefix(f.path, "notes/"), strings.HasPrefix(f.path, "work/"):
-		top, _, _ := strings.Cut(f.path, "/")
-		if dir != top+"/" {
-			return []Problem{{Path: f.path, Message: top + "/ にサブディレクトリは作らない"}}
+		top, rest, _ := strings.Cut(f.path, "/")
+		if strings.Count(rest, "/") > subdirDepth(top) {
+			return []Problem{{Path: f.path, Message: subdirMessage(top)}}
 		}
 		if !slugRe.MatchString(base) {
 			return []Problem{{Path: f.path, Message: top + "/ のファイル名は英語 kebab-case スラグにする"}}
