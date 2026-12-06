@@ -273,3 +273,15 @@ func TestArgumentErrors(t *testing.T) {
 		}
 	}
 }
+
+func TestLinkDescriptionShowsHeadingLinksAsTheirText(t *testing.T) {
+	for _, tc := range []struct{ heading, want string }{
+		{"[[id:n-spectre][emacs-spectreshell]] の広報活動をする", "emacs-spectreshell の広報活動をする"},
+		{"[[https://example.com]] を読む", "https://example.com を読む"},
+		{"[a] と [[id:x][b]] と [[id:y][c]]", "a と b と c"},
+	} {
+		if got := linkDescription(tc.heading); got != tc.want {
+			t.Errorf("linkDescription(%q) = %q, want %q", tc.heading, got, tc.want)
+		}
+	}
+}
