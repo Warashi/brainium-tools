@@ -14,10 +14,10 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"regexp"
 	"slices"
 	"strings"
 
+	"github.com/Warashi/brainium-tools/internal/org"
 	"github.com/Warashi/brainium-tools/internal/orgedit"
 	"github.com/Warashi/brainium-tools/internal/orgtask"
 	"github.com/Warashi/brainium-tools/internal/repo"
@@ -331,21 +331,12 @@ func find(c *context, id string) (*orgtask.Task, error) {
 	return t, nil
 }
 
-// bracketLinkRe は見出しの括弧のリンク。説明が無ければ行き先を、あれば
-// 説明を取る。
-var bracketLinkRe = regexp.MustCompile(`\[\[([^\]]+)\](?:\[(.+?)\])?\]`)
-
 // linkDescription は見出しをリンクの説明に入れられる形にする。リンクの
 // 説明にリンクは入れられないので、見出しのリンクは Emacs が表示する文
 // 字列に置き換え、残った [ ] を除く。
-func linkDescription(s string) string {
-	s = bracketLinkRe.ReplaceAllStringFunc(s, func(link string) string {
-		m := bracketLinkRe.FindStringSubmatch(link)
-		if m[2] != "" {
-			return m[2]
-		}
-		return m[1]
-	})
+func linkDescription(heading string) string {
+	src := "* " + heading
+	s := org.LinkTexts(src, org.Parse(src), len("* "), len(src))
 	return strings.NewReplacer("[", "", "]", "").Replace(s)
 }
 
