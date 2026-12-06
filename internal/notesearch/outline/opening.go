@@ -28,7 +28,8 @@ func Opening(source string, maxBytes int) string {
 			continue
 		}
 		var lines []string
-		for _, line := range strings.Split(linkTexts(source, n), "\n") {
+		// 記法を残すと、手掛かりにならない ID で上限を使い切る
+		for _, line := range strings.Split(org.LinkTexts(source, n, n.ContentsBegin, n.ContentsEnd), "\n") {
 			if line = strings.TrimSpace(line); line != "" {
 				lines = append(lines, line)
 			}
@@ -36,29 +37,6 @@ func Opening(source string, maxBytes int) string {
 		return firstSentence(lines, maxBytes)
 	}
 	return ""
-}
-
-// linkTexts は段落の中身を、括弧の link を Emacs での見え方と同じく説明
-// 文(無ければ行き先)に置き換えて返す。記法を残すと、手掛かりにならな
-// い ID で上限を使い切る。
-func linkTexts(source string, paragraph *org.Node) string {
-	var b strings.Builder
-	pos := paragraph.ContentsBegin
-	for _, l := range org.Links(paragraph) {
-		link := strings.TrimRight(source[l.Begin:l.End], " \t")
-		if !strings.HasPrefix(link, "[[") {
-			continue
-		}
-		b.WriteString(source[pos:l.Begin])
-		if l.ContentsBegin >= 0 {
-			b.WriteString(source[l.ContentsBegin:l.ContentsEnd])
-		} else {
-			b.WriteString(link[2 : len(link)-2])
-		}
-		pos = l.Begin + len(link)
-	}
-	b.WriteString(source[pos:paragraph.ContentsEnd])
-	return b.String()
 }
 
 func firstSentence(lines []string, maxBytes int) string {
