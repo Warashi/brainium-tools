@@ -1,1 +1,5 @@
 /result
+
+# グローバル gitignore は CLAUDE.md を無視するが、
+# このリポジトリではエージェント向け規約として追跡したい
+!CLAUDE.md
