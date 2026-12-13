@@ -2,7 +2,9 @@ package main
 
 import (
 	"fmt"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -76,6 +78,30 @@ func TestListOrdersByListThenOrder(t *testing.T) {
 	want := b + "\tNext\tWIP\tA\tb\ta x\n" + a + "\tNext\tTODO\t\ta\t\n"
 	if got != want {
 		t.Fatalf("list =\n%q\nwant\n%q", got, want)
+	}
+}
+
+func TestImportOrgWritesOnceAndCommits(t *testing.T) {
+	c := newRepo(t, "")
+	src := "#+todo: TODO | DONE\n* Next\n** TODO a\n:PROPERTIES:\n:ID:       t-a\n:CAPTURED: [2026-12-01 Tue 09:00]\n:END:\n"
+	for name, s := range map[string]string{"tasks.org": src, "inbox.org": "", "tasks.org_archive": ""} {
+		if err := os.WriteFile(filepath.Join(c.root, name), []byte(s), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := call(t, c, "", "import-org"); got != "5 events, 1 tasks, 1 files\n" {
+		t.Fatalf("import-org = %q", got)
+	}
+	if st, _ := c.git("status", "--porcelain", "tasks"); st != "" {
+		t.Fatalf("uncommitted: %s", st)
+	}
+	if got := call(t, c, "", "list"); got != "t-a\tNext\tTODO\t\ta\t\n" {
+		t.Fatalf("list = %q", got)
+	}
+	cc := *c
+	cc.in, cc.out = strings.NewReader(""), &strings.Builder{}
+	if err := execute(&cc, []string{"import-org"}); err == nil {
+		t.Fatal("second import accepted")
 	}
 }
 

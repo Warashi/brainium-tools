@@ -1,0 +1,68 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"time"
+
+	"github.com/Warashi/brainium-tools/internal/orgimport"
+	"github.com/Warashi/brainium-tools/internal/tasklog"
+)
+
+func init() {
+	commands["import-org"] = importOrgCommand
+	order = append(order, "import-org")
+}
+
+// importOrgCommand は移行で 1 回だけ使う。移行が済めば orgimport と一緒
+// に捨てる。
+var importOrgCommand = command{
+	usage: "import-org  tasks.org・inbox.org・tasks.org_archive の task を tasks/events/" + orgimport.Replica + "/ に移してコミットする。移したファイルは消さない",
+	run: func(c *context, args []string) error {
+		if len(args) != 0 {
+			return errUsage
+		}
+		dir := filepath.Join(c.root, "tasks", "events", orgimport.Replica)
+		if _, err := os.Stat(dir); err == nil {
+			return fmt.Errorf("%s が既にある。移行は 1 つの clone で 1 回だけ行う", dir)
+		}
+		events, err := orgimport.Events(c.root, c.now())
+		if err != nil {
+			return err
+		}
+		slices.SortStableFunc(events, func(a, b tasklog.Event) int { return a.Clock.Compare(b.Clock) })
+		files := map[string]*bytes.Buffer{}
+		for _, e := range events {
+			year, week := time.UnixMilli(e.Wall).UTC().ISOWeek()
+			name := fmt.Sprintf("%04d-W%02d.jsonl", year, week)
+			if files[name] == nil {
+				files[name] = &bytes.Buffer{}
+			}
+			b, err := json.Marshal(e)
+			if err != nil {
+				return err
+			}
+			files[name].Write(append(b, '\n'))
+		}
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return err
+		}
+		for name, buf := range files {
+			if err := os.WriteFile(filepath.Join(dir, name), buf.Bytes(), 0o644); err != nil {
+				return err
+			}
+		}
+		if _, err := c.git("add", "--", dir); err != nil {
+			return err
+		}
+		if _, err := c.git("commit", "-q", "-m", "task: org の task・inbox・archive をイベントログに移す", "--", dir); err != nil {
+			return err
+		}
+		_, err = fmt.Fprintf(c.out, "%d events, %d tasks, %d files\n", len(events), len(tasklog.Fold(events)), len(files))
+		return err
+	},
+}
