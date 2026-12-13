@@ -176,7 +176,9 @@ func entry(file string, e orgedit.ListEntry, list string, order int, fallback ti
 	add(first, "priority", priority)
 	add(first, "order", fmt.Sprintf("%05d", order))
 	for _, tag := range strings.Split(strings.Trim(e.Tags, ":"), ":") {
-		add(first, "tag:"+tag, "t")
+		if tag != "" {
+			add(first, "tag:"+tag, "t")
+		}
 	}
 	for _, k := range slices.Sorted(func(yield func(string) bool) {
 		for k := range e.Props {
