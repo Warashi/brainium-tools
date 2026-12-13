@@ -43,12 +43,24 @@
             version = "0.1.0";
             src = self;
             vendorHash = null;
+            # 別 module の taskweb-tailnet は下の derivation で作る
+            excludedPackages = [ "cmd/taskweb-tailnet" ];
             # orgtask のテストが一時リポジトリにコミットする
             nativeCheckInputs = [ pkgs.git ];
           };
+          # tailscale.com の依存を root の module に入れないため、別 module の別
+          # derivation にする。root は依存ゼロのまま vendorHash = null を保つ
+          taskweb-tailnet = pkgs.buildGoLatestModule {
+            pname = "taskweb-tailnet";
+            version = "0.1.0";
+            src = self;
+            modRoot = "cmd/taskweb-tailnet";
+            vendorHash = "sha256-ygkQ9/LQs96jGchq0HK74s3kStbsFD12C1pO90sqvbI=";
+            meta.mainProgram = "taskweb-tailnet";
+          };
         in
         {
-          inherit brainium-tools;
+          inherit brainium-tools taskweb-tailnet;
           default = brainium-tools;
         }
       );
@@ -78,7 +90,7 @@
 
       checks = forAllSystems (pkgs: {
         # buildGoLatestModule の checkPhase が go test ./... を実行する
-        inherit (self.packages.${pkgs.stdenv.hostPlatform.system}) brainium-tools;
+        inherit (self.packages.${pkgs.stdenv.hostPlatform.system}) brainium-tools taskweb-tailnet;
 
         # org の parser と orgedit の操作を Emacs の org と比べる。Emacs の閉包
         # が重いので、通常のパッケージのビルドには入れずに別の check にする

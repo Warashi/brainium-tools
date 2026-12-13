@@ -22,6 +22,9 @@ org-mode で書いた個人の知識リポジトリ(brainium 形式)を扱う Go
 - `tasklog` — task と inbox を `tasks/events/` のイベントログで読み書き
   する。`orgedit` の task 用の操作と `orgtask` を置き換える
 - `taskweb` — task と inbox の一覧を読み取り専用の Web ページで出す
+- `taskweb-tailnet` — `taskweb` のページを、自前の Tailscale ノードとし
+  て tailnet の中だけに出す。tailscale.com に依存するので別 module(
+  `cmd/taskweb-tailnet`)の別パッケージにしてある
 
 汎用化はしていない。下の構成と規約に揃えたリポジトリで使う前提で、
 ディレクトリ名や検査内容は設定で変えられない。
