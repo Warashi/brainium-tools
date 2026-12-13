@@ -1,4 +1,4 @@
-package main
+package taskweb
 
 import (
 	"net/http"
@@ -21,7 +21,7 @@ func TestPagesListTasksAndShowOne(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	h := handler(l)
+	h := Handler(l)
 	get := func(path string) (int, string) {
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
