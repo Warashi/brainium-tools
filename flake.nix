@@ -27,6 +27,7 @@
         "orgedit"
         "orgtask"
         "tasklog"
+        "taskweb"
       ];
     in
     {
