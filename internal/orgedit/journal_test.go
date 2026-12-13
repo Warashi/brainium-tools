@@ -1,6 +1,10 @@
 package orgedit
 
-import "testing"
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
 
 const journal1116 = `:PROPERTIES:
 :ID:       file-1116
@@ -68,5 +72,42 @@ func TestJournalCreatesTheDailyNote(t *testing.T) {
 	}
 	if contains(got["inbox.org"], "c-old") {
 		t.Error("inbox.org に capture が残っている")
+	}
+}
+
+func TestJournalTextPlacesASubtreeWhereJournalWouldMoveIt(t *testing.T) {
+	for _, journal := range []string{journal1116, ""} {
+		files := map[string]string{"inbox.org": inboxOrg}
+		if journal != "" {
+			files["journal/2026/2026-11-16.org"] = journal
+		}
+		home := t.TempDir()
+		moved := writeRepo(t, home, files)
+		entries, err := ListAll(moved, []string{"inbox.org"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var text, captured string
+		for _, e := range entries {
+			if e.ID == "c-new" {
+				text, captured = e.Text, e.Props["CAPTURED"]
+			}
+		}
+		if _, err := Journal(moved, testEnv(home), "c-new"); err != nil {
+			t.Fatal(err)
+		}
+		placed := writeRepo(t, t.TempDir(), files)
+		changed, err := JournalText(placed, testEnv(home), text, captured)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(changed) != 1 {
+			t.Fatalf("changed = %v, want only the daily note", changed)
+		}
+		want, _ := os.ReadFile(filepath.Join(moved, changed[0]))
+		got, _ := os.ReadFile(filepath.Join(placed, changed[0]))
+		if string(got) != string(want) {
+			t.Errorf("journal %v:\ngot\n%s\nwant\n%s", journal != "", got, want)
+		}
 	}
 }

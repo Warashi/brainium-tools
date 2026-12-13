@@ -52,10 +52,38 @@ func Journal(root string, env Env, id string) ([]string, error) {
 			f.Write(file, src)
 		}
 		dst := Destination{File: file}
-		if later := laterEntry(org.Parse(src), date); later != "" {
-			dst = Destination{BeforeID: later}
+		if later := laterEntry(org.Parse(src), date); later != nil {
+			id, _ := property(later, "ID")
+			dst = Destination{BeforeID: strings.TrimSpace(id)}
 		}
 		return move(f, id, dst)
+	})
+}
+
+// JournalText は深さ 1 の subtree text を、captured(:CAPTURED: の値)の
+// 日付のデイリーノートへ、Journal と同じ位置に差し込む。デイリーノート
+// が無ければ Journal と同じく作る。
+func JournalText(root string, env Env, text, captured string) ([]string, error) {
+	newID := env.NewID()
+	date, err := capturedTime(captured)
+	if err != nil {
+		return nil, err
+	}
+	return Update(root, func(f *Files) error {
+		file := journalPath(date)
+		src, ok, err := f.Read(file)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			src = journalHeader(newID, captured, date)
+		}
+		pos := len(src)
+		if later := laterEntry(org.Parse(src), date); later != nil {
+			pos = later.Begin
+		}
+		f.Write(file, insertSubtree(src, pos, alignFirstHeading(text)))
+		return nil
 	})
 }
 
@@ -80,9 +108,9 @@ func capturedTime(captured string) (time.Time, error) {
 	return time.Parse("2006-01-02 15:04", m[1]+" "+hm)
 }
 
-// laterEntry は深さ 1 の見出しのうち、:CAPTURED: が date より後の最初の
-// ものの :ID: を返す。無ければ空文字列。
-func laterEntry(root *org.Node, date time.Time) string {
+// laterEntry は深さ 1 の見出しのうち、:CAPTURED: が date より後で :ID:
+// を持つ最初のものを返す。無ければ nil。
+func laterEntry(root *org.Node, date time.Time) *org.Node {
 	for _, h := range root.Children {
 		if h.Type != org.TypeHeadline {
 			continue
@@ -96,8 +124,8 @@ func laterEntry(root *org.Node, date time.Time) string {
 			continue
 		}
 		if id, ok := property(h, "ID"); ok && strings.TrimSpace(id) != "" {
-			return id
+			return h
 		}
 	}
-	return ""
+	return nil
 }
