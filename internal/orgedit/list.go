@@ -32,6 +32,16 @@ type ListEntry struct {
 // List は files(リポジトリルートからの相対パス)の、:ID: を持つ見出し
 // を文書の順に返す。
 func List(root string, files []string) ([]ListEntry, error) {
+	return list(root, files, false)
+}
+
+// ListAll は List と同じく見出しを返すが、:ID: の無い見出しも ID を空に
+// して含める。
+func ListAll(root string, files []string) ([]ListEntry, error) {
+	return list(root, files, true)
+}
+
+func list(root string, files []string, withoutID bool) ([]ListEntry, error) {
 	var entries []ListEntry
 	for _, rel := range files {
 		data, err := os.ReadFile(filepath.Join(root, rel))
@@ -52,7 +62,7 @@ func List(root string, files []string) ([]ListEntry, error) {
 				}
 				start, end := lineBounds(src, h.Begin)
 				hd := parseHeading(src[start:end], c.keywords)
-				if id, ok := property(h, "ID"); ok {
+				if id, ok := property(h, "ID"); ok || withoutID {
 					entries = append(entries, ListEntry{
 						ID: id, Path: rel, Outline: strings.Join(outline, "/"),
 						Todo: hd.todo, Title: hd.rest, Tags: hd.tags,
