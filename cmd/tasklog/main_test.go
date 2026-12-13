@@ -13,7 +13,7 @@ import (
 
 var now = time.Date(2026, 12, 13, 16, 0, 0, 0, time.FixedZone("JST", 9*3600))
 
-func newRepo(t *testing.T, replica string) *context {
+func newRepo(t *testing.T) *context {
 	t.Helper()
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git が PATH に無い")
@@ -28,11 +28,6 @@ func newRepo(t *testing.T, replica string) *context {
 		{"commit", "-q", "--allow-empty", "-m", "init"},
 	} {
 		if _, err := c.git(args...); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if replica != "" {
-		if _, err := c.git("config", "tasklog.replica", replica); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -51,7 +46,7 @@ func call(t *testing.T, c *context, stdin string, args ...string) string {
 }
 
 func TestCaptureSetAndShowRoundTripThroughCommits(t *testing.T) {
-	c := newRepo(t, "athena")
+	c := newRepo(t)
 	id := strings.TrimSpace(call(t, c, "本文\n", "capture", "-title", "記事を書く"))
 	call(t, c, "", "set", id, "list=Next", "state=TODO", "tag:weekend=t")
 	call(t, c, "書き換えた本文\n", "set", id, "body=-")
@@ -66,10 +61,36 @@ func TestCaptureSetAndShowRoundTripThroughCommits(t *testing.T) {
 	if n, _ := c.git("rev-list", "--count", "HEAD"); n != "4" {
 		t.Fatalf("commits = %s, want init + 3", n)
 	}
+	if attr, _ := c.git("check-attr", "merge", "--", "tasks/events/2026-W50.jsonl"); !strings.HasSuffix(attr, ": merge: union") {
+		t.Fatalf("check-attr = %q", attr)
+	}
+}
+
+func TestTwoClonesMergeTheirCapturesWithoutConflict(t *testing.T) {
+	a := newRepo(t)
+	h := *a
+	h.root = t.TempDir()
+	if out, err := exec.Command("git", "clone", "-q", a.root, h.root).CombinedOutput(); err != nil {
+		t.Fatalf("clone: %v: %s", err, out)
+	}
+	ida := strings.TrimSpace(call(t, a, "", "capture", "-title", "athena の"))
+	call(t, a, "", "set", ida, "state=TODO")
+	idh := strings.TrimSpace(call(t, &h, "", "capture", "-title", "hestia の"))
+	for _, args := range [][]string{{"fetch", "-q", h.root, "HEAD:refs/heads/hestia"}, {"merge", "-q", "--no-edit", "hestia"}} {
+		if _, err := a.git(args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := call(t, a, "", "list")
+	for _, id := range []string{ida, idh} {
+		if !strings.Contains(got, id) {
+			t.Fatalf("list lacks %s:\n%s", id, got)
+		}
+	}
 }
 
 func TestListOrdersByListThenOrder(t *testing.T) {
-	c := newRepo(t, "athena")
+	c := newRepo(t)
 	a := strings.TrimSpace(call(t, c, "", "capture", "-title", "a"))
 	b := strings.TrimSpace(call(t, c, "", "capture", "-title", "b"))
 	call(t, c, "", "set", a, "list=Next", "order=2", "state=TODO")
@@ -82,7 +103,7 @@ func TestListOrdersByListThenOrder(t *testing.T) {
 }
 
 func TestImportOrgWritesOnceAndCommits(t *testing.T) {
-	c := newRepo(t, "")
+	c := newRepo(t)
 	src := "#+todo: TODO | DONE\n* Next\n** TODO a\n:PROPERTIES:\n:ID:       t-a\n:CAPTURED: [2026-12-01 Tue 09:00]\n:END:\n"
 	for name, s := range map[string]string{"tasks.org": src, "inbox.org": "", "tasks.org_archive": ""} {
 		if err := os.WriteFile(filepath.Join(c.root, name), []byte(s), 0o644); err != nil {
@@ -105,16 +126,8 @@ func TestImportOrgWritesOnceAndCommits(t *testing.T) {
 	}
 }
 
-func TestWritesNeedAReplicaName(t *testing.T) {
-	c := newRepo(t, "")
-	c.in, c.out = strings.NewReader(""), &strings.Builder{}
-	if err := execute(c, []string{"capture", "-title", "x"}); err == nil || !strings.Contains(err.Error(), "tasklog.replica") {
-		t.Fatalf("err = %v", err)
-	}
-}
-
 func TestSetRejectsUnknownKeysAndTasks(t *testing.T) {
-	c := newRepo(t, "athena")
+	c := newRepo(t)
 	id := strings.TrimSpace(call(t, c, "", "capture", "-title", "a"))
 	for _, args := range [][]string{{"set", id, "color=red"}, {"set", "nope", "state=TODO"}, {"set", id, "tag:a b=t"}} {
 		cc := *c
@@ -126,7 +139,7 @@ func TestSetRejectsUnknownKeysAndTasks(t *testing.T) {
 }
 
 func TestConcurrentWritersInOneTreeAllCommit(t *testing.T) {
-	c := newRepo(t, "athena")
+	c := newRepo(t)
 	id := strings.TrimSpace(call(t, c, "", "capture", "-title", "a"))
 	var wg sync.WaitGroup
 	for i := range 8 {

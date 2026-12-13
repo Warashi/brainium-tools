@@ -5,27 +5,23 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
-	"maps"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"syscall"
 	"time"
 )
 
-// Log はリポジトリ Root の tasks/events/<Replica>/<ISO 年>-W<週>.jsonl
-// に積むイベントログ。Replica はこの clone の名前で、書くのは自分の名前
-// のディレクトリだけにする。週で分けるのは、追記のたびにコミットされる
-// ファイルを小さく保つため。
+// Log はリポジトリ Root の tasks/events/<ISO 年>-W<週>.jsonl に積むイ
+// ベントログ。全 clone が同じ週のファイルに追記し、clone 間の合流は同
+// じディレクトリの .gitattributes の merge=union で両側の行を残す。週で
+// 分けるのは、追記のたびにコミットされるファイルを小さく保つため。
 type Log struct {
-	Root    string
-	Replica string
-	// Commit があれば、追記したファイルのパスを渡してロックの中で呼ぶ。
-	// 同じ作業ツリーの書き手の git 操作を直列にするため。
-	Commit func(path string) error
+	Root string
+	// Commit があれば、書いたファイルのパスを渡してロックの中で呼ぶ。同
+	// じ作業ツリーの書き手の git 操作を直列にするため。
+	Commit func(paths ...string) error
 }
 
 // Write は Append に渡す 1 つの書き込み。時計は Append が振る。
@@ -33,19 +29,18 @@ type Write struct {
 	Task, Key, Value string
 }
 
-var replicaName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
+// Attributes は Log が初めて書くときに置く .gitattributes の中身。
+const Attributes = "*.jsonl merge=union\n"
 
-func (l Log) dir() string { return filepath.Join(l.Root, "tasks", "events") }
+// Dir は root のイベントログのディレクトリを返す。
+func Dir(root string) string { return filepath.Join(root, "tasks", "events") }
 
-// Append は writes に時計を振り、now の月のファイルへ 1 行ずつ追記して、
-// そのパスを返す。時計は、自分の最後の書き込みと seen(読んだ中で最も
-// 後の時計)の両方より後にする。同じ clone の並行する書き手は replica
-// のディレクトリの flock で直列にする。
+// Append は writes に時計を振り、now の週のファイルへ 1 行ずつ追記して、
+// そのパスを返す。時計は、そのファイルの最も後の時計と seen(読んだ中で
+// 最も後の時計)の両方より後にする。同じ作業ツリーの並行する書き手はロ
+// グのディレクトリの flock で直列にする。
 func (l Log) Append(now time.Time, seen Clock, writes []Write) (string, error) {
-	if !replicaName.MatchString(l.Replica) {
-		return "", fmt.Errorf("replica 名 %q は英小文字・数字・ハイフンに限る", l.Replica)
-	}
-	dir := filepath.Join(l.dir(), l.Replica)
+	dir := Dir(l.Root)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", err
 	}
@@ -57,11 +52,21 @@ func (l Log) Append(now time.Time, seen Clock, writes []Write) (string, error) {
 	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX); err != nil {
 		return "", err
 	}
-	last, err := l.lastClock(dir)
+	var paths []string
+	attrs := filepath.Join(dir, ".gitattributes")
+	if _, err := os.Stat(attrs); errors.Is(err, fs.ErrNotExist) {
+		if err := os.WriteFile(attrs, []byte(Attributes), 0o644); err != nil {
+			return "", err
+		}
+		paths = append(paths, attrs)
+	}
+	year, week := now.UTC().ISOWeek()
+	path := filepath.Join(dir, fmt.Sprintf("%04d-W%02d.jsonl", year, week))
+	last, err := l.lastClock()
 	if err != nil {
 		return "", err
 	}
-	clock := Clock{Wall: now.UnixMilli(), Replica: l.Replica}
+	clock := Clock{Wall: now.UnixMilli()}
 	if base := latest(last, seen); clock.Wall <= base.Wall {
 		clock.Wall, clock.Count = base.Wall, base.Count+1
 	}
@@ -75,8 +80,6 @@ func (l Log) Append(now time.Time, seen Clock, writes []Write) (string, error) {
 		buf.WriteByte('\n')
 		clock.Count++
 	}
-	year, week := now.UTC().ISOWeek()
-	path := filepath.Join(dir, fmt.Sprintf("%04d-W%02d.jsonl", year, week))
 	if err := dropTornLine(path); err != nil {
 		return "", err
 	}
@@ -92,7 +95,7 @@ func (l Log) Append(now time.Time, seen Clock, writes []Write) (string, error) {
 		return "", err
 	}
 	if l.Commit != nil {
-		if err := l.Commit(path); err != nil {
+		if err := l.Commit(append(paths, path)...); err != nil {
 			return "", err
 		}
 	}
@@ -113,62 +116,65 @@ func dropTornLine(path string) error {
 	return os.Truncate(path, int64(bytes.LastIndexByte(b, '\n')+1))
 }
 
-// lastClock は dir の最新の月のファイルの最後のイベントの時計を返す。
-func (l Log) lastClock(dir string) (Clock, error) {
-	files, err := filepath.Glob(filepath.Join(dir, "*.jsonl"))
+// lastClock は最新の週のファイルの中で最も後の時計を返す。union merge
+// で行の順が入れ替わるので、末尾の行ではなく全体の最大を取る。
+func (l Log) lastClock() (Clock, error) {
+	files, err := l.Files()
 	if err != nil || len(files) == 0 {
 		return Clock{}, err
 	}
-	events, _, err := readFrom(slices.Max(files), 0)
-	if err != nil || len(events) == 0 {
+	events, _, err := ReadFile(slices.Max(files))
+	if err != nil {
 		return Clock{}, err
 	}
-	return events[len(events)-1].Clock, nil
+	var c Clock
+	for _, e := range events {
+		c = latest(c, e.Clock)
+	}
+	return c, nil
 }
 
 func latest(cs ...Clock) Clock {
 	return slices.MaxFunc(cs, Clock.Compare)
 }
 
-// Scan は全 replica のログを、offsets(パスごとの読み終えたバイト位置)
-// の続きから読む。読んだイベントと、進めた offsets を返す。改行で終わっ
-// ていない末尾の行は書きかけとみなし、読まずに次回へ残す。
-func (l Log) Scan(offsets map[string]int64) ([]Event, map[string]int64, error) {
-	files, err := filepath.Glob(filepath.Join(l.dir(), "*", "*.jsonl"))
+// Files は全ての週のファイルを名前の順に返す。
+func (l Log) Files() ([]string, error) {
+	files, err := filepath.Glob(filepath.Join(Dir(l.Root), "*.jsonl"))
+	slices.Sort(files)
+	return files, err
+}
+
+// ReadAll は全ての週のファイルのイベントを返す。
+func (l Log) ReadAll() ([]Event, error) {
+	files, err := l.Files()
+	if err != nil {
+		return nil, err
+	}
+	var all []Event
+	for _, path := range files {
+		events, _, err := ReadFile(path)
+		if err != nil {
+			return nil, err
+		}
+		all = append(all, events...)
+	}
+	return all, nil
+}
+
+// ReadFile は path のイベントと、それを読んだ改行で終わる部分のバイト
+// 列を返す。改行で終わっていない末尾の行は書きかけとみなして読まない。
+func ReadFile(path string) ([]Event, []byte, error) {
+	b, err := os.ReadFile(path)
 	if err != nil {
 		return nil, nil, err
 	}
-	slices.Sort(files)
-	next := maps.Clone(offsets)
-	if next == nil {
-		next = map[string]int64{}
-	}
-	var events []Event
-	for _, path := range files {
-		es, end, err := readFrom(path, next[path])
-		if err != nil {
-			return nil, nil, err
-		}
-		events = append(events, es...)
-		next[path] = end
-	}
-	return events, next, nil
+	b = b[:bytes.LastIndexByte(b, '\n')+1]
+	events, err := parse(path, b)
+	return events, b, err
 }
 
-func readFrom(path string, offset int64) ([]Event, int64, error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return nil, 0, err
-	}
-	defer f.Close()
-	if _, err := f.Seek(offset, io.SeekStart); err != nil {
-		return nil, 0, err
-	}
-	b, err := io.ReadAll(f)
-	if err != nil {
-		return nil, 0, err
-	}
-	b = b[:bytes.LastIndexByte(b, '\n')+1]
+func parse(path string, b []byte) ([]Event, error) {
 	var events []Event
 	for i, line := range bytes.Split(bytes.TrimSuffix(b, []byte("\n")), []byte("\n")) {
 		if len(line) == 0 {
@@ -176,9 +182,9 @@ func readFrom(path string, offset int64) ([]Event, int64, error) {
 		}
 		var e Event
 		if err := json.Unmarshal(line, &e); err != nil {
-			return nil, 0, fmt.Errorf("%s: %d 行目(offset %d から): %w", path, i+1, offset, err)
+			return nil, fmt.Errorf("%s: %d 行目: %w", path, i+1, err)
 		}
 		events = append(events, e)
 	}
-	return events, offset + int64(len(b)), nil
+	return events, nil
 }

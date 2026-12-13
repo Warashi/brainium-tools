@@ -3,8 +3,6 @@
 // で行うので、同じ作業ツリーの複数のセッションが並行して呼べる。
 //
 //	tasklog [-C DIR] <subcommand> [args]
-//
-// replica 名は git config --local tasklog.replica から読む。
 package main
 
 import (
@@ -101,24 +99,21 @@ func (c *context) git(args ...string) (string, error) {
 	return strings.TrimSpace(string(out)), nil
 }
 
-// log は replica 名を git config から読んだ Log を返す。commit は追記
-// したファイルをコミットするときのメッセージ。
-func (c *context) log(message string) (tasklog.Log, error) {
-	replica, err := c.git("config", "--local", "--get", "tasklog.replica")
-	if err != nil || replica == "" {
-		return tasklog.Log{}, errors.New("replica 名が無い。この clone を指す名前を git config --local tasklog.replica <名前> で設定する(clone ごとに別の名前にする)")
-	}
-	return tasklog.Log{Root: c.root, Replica: replica, Commit: func(path string) error {
-		if _, err := c.git("add", "--", path); err != nil {
-			return err
+// log は、書いたファイルを message でコミットする Log を返す。
+func (c *context) log(message string) tasklog.Log {
+	return tasklog.Log{Root: c.root, Commit: func(paths ...string) error {
+		for _, path := range paths {
+			if _, err := c.git("add", "--", path); err != nil {
+				return err
+			}
 		}
 		// 同じ作業ツリーの別の書き手が先にコミットに含めていれば、差分は無い
-		if _, err := c.git("diff", "--cached", "--quiet", "--", path); err == nil {
+		if _, err := c.git(append([]string{"diff", "--cached", "--quiet", "--"}, paths...)...); err == nil {
 			return nil
 		}
-		_, err := c.git("commit", "-q", "-m", message, "--", path)
+		_, err := c.git(append([]string{"commit", "-q", "-m", message, "--"}, paths...)...)
 		return err
-	}}, nil
+	}}
 }
 
 // view は投影を clone ごとのキャッシュから開く。
@@ -139,11 +134,7 @@ func (c *context) write(message string, writes []tasklog.Write) error {
 	if err != nil {
 		return err
 	}
-	l, err := c.log(message)
-	if err != nil {
-		return err
-	}
-	_, err = l.Append(c.now(), v.Seen, writes)
+	_, err = c.log(message).Append(c.now(), v.Seen, writes)
 	return err
 }
 

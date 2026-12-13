@@ -16,8 +16,8 @@ import (
 	"github.com/Warashi/brainium-tools/internal/tasklog"
 )
 
-// Replica は移したイベントの replica 名。clone には付けない。
-const Replica = "org-import"
+// idNamespace は ID の無い見出しに振る ID の名前空間。
+const idNamespace = "org-import"
 
 // JST は org のタイムスタンプを読むタイムゾーン。
 var JST = time.FixedZone("JST", 9*3600)
@@ -92,7 +92,7 @@ func ID(file string, e orgedit.ListEntry) string {
 	if m := closedRe.FindStringSubmatch(e.Text); m != nil {
 		closed = m[1]
 	}
-	h := sha1.Sum([]byte(strings.Join([]string{Replica, file, heading, closed, e.Props["ARCHIVE_TIME"]}, "\x00")))
+	h := sha1.Sum([]byte(strings.Join([]string{idNamespace, file, heading, closed, e.Props["ARCHIVE_TIME"]}, "\x00")))
 	h[6] = h[6]&0x0f | 0x50
 	h[8] = h[8]&0x3f | 0x80
 	return fmt.Sprintf("%x-%x-%x-%x-%x", h[0:4], h[4:6], h[6:8], h[8:10], h[10:16])
@@ -181,7 +181,7 @@ func entry(file string, e orgedit.ListEntry, list string, order int, firstSeen F
 		if value == "" {
 			return
 		}
-		events = append(events, tasklog.Event{Task: id, Key: key, Value: value, Clock: tasklog.Clock{Wall: at.UnixMilli(), Count: count, Replica: Replica}})
+		events = append(events, tasklog.Event{Task: id, Key: key, Value: value, Clock: tasklog.Clock{Wall: at.UnixMilli(), Count: count}})
 		count++
 	}
 	add(first, "list", list)

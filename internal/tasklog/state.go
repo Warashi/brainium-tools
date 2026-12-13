@@ -1,25 +1,24 @@
-// Package tasklog は task と inbox を、ホストごとの追記ログに積むイベン
-// トとして持ち、それを畳んだ状態を返す。
+// Package tasklog は task と inbox を、週ごとの追記ログに積むイベント
+// として持ち、それを畳んだ状態を返す。
 //
 // イベントは task の 1 つのキーに値を書く LWW レジスタの操作で、どの順
-// に畳んでも同じ状態に収束する(状態ベースの LWW マップの CRDT)。ホス
-// トをまたぐ合流は、各ホストが自分のログにだけ追記し git が両方のファイ
-// ルを持つことで済む。
+// に畳んでも同じ状態に収束する(状態ベースの LWW マップの CRDT)。clone
+// をまたぐ合流は、各 clone が同じ週のファイルの末尾に追記し、git の
+// merge=union が両側の行を残すことで済む。
 package tasklog
 
 import "cmp"
 
 // Clock はイベントの順序を決めるハイブリッド論理時計。Wall はミリ秒の
-// 実時刻、Count は同じ Wall の中の連番、Replica は書いた clone の名前。
+// 実時刻、Count は同じ Wall の中の連番。
 type Clock struct {
-	Wall    int64  `json:"w"`
-	Count   int    `json:"c"`
-	Replica string `json:"r"`
+	Wall  int64 `json:"w"`
+	Count int   `json:"c"`
 }
 
 // Compare は c と d の前後を -1・0・1 で返す。
 func (c Clock) Compare(d Clock) int {
-	return cmp.Or(cmp.Compare(c.Wall, d.Wall), cmp.Compare(c.Count, d.Count), cmp.Compare(c.Replica, d.Replica))
+	return cmp.Or(cmp.Compare(c.Wall, d.Wall), cmp.Compare(c.Count, d.Count))
 }
 
 // Event は task の Key を Value にする操作。Value が空ならキーを消す。
@@ -30,9 +29,9 @@ type Event struct {
 	Clock
 }
 
-// later は e が d より後に書かれたかを返す。時計が同じ値は同じ clone が
-// 同じイベントを二度読んだときにしか起きないが、そのときも順序に依らず
-// 決まるよう値で決める。
+// later は e が d より後に書かれたかを返す。時計が同じなら値で決める。
+// 書き手の名前を時計に持たせないので、別の clone が同じ時計で同じキー
+// を書くことがあり、そのときもどの順に畳んでも同じ値に決めるため。
 func (e Event) later(d Event) bool {
 	return cmp.Or(e.Clock.Compare(d.Clock), cmp.Compare(e.Value, d.Value)) > 0
 }

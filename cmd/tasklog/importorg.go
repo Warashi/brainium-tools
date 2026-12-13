@@ -38,14 +38,14 @@ func (c *context) firstSeen(file, heading string) (time.Time, error) {
 // importOrgCommand は移行で 1 回だけ使う。移行が済めば orgimport と一緒
 // に捨てる。
 var importOrgCommand = command{
-	usage: "import-org  tasks.org・inbox.org・tasks.org_archive の task を tasks/events/" + orgimport.Replica + "/ に移してコミットする。移したファイルは消さない",
+	usage: "import-org  tasks.org・inbox.org・tasks.org_archive の task を tasks/events/ に移してコミットする。移したファイルは消さない",
 	run: func(c *context, args []string) error {
 		if len(args) != 0 {
 			return errUsage
 		}
-		dir := filepath.Join(c.root, "tasks", "events", orgimport.Replica)
+		dir := tasklog.Dir(c.root)
 		if _, err := os.Stat(dir); err == nil {
-			return fmt.Errorf("%s が既にある。移行は 1 つの clone で 1 回だけ行う", dir)
+			return fmt.Errorf("%s が既にある。移行はイベントログを書き始める前に 1 回だけ行う", dir)
 		}
 		events, err := orgimport.Events(c.root, c.firstSeen)
 		if err != nil {
@@ -68,6 +68,7 @@ var importOrgCommand = command{
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			return err
 		}
+		files[".gitattributes"] = bytes.NewBufferString(tasklog.Attributes)
 		for name, buf := range files {
 			if err := os.WriteFile(filepath.Join(dir, name), buf.Bytes(), 0o644); err != nil {
 				return err
@@ -79,7 +80,7 @@ var importOrgCommand = command{
 		if _, err := c.git("commit", "-q", "-m", "task: org の task・inbox・archive をイベントログに移す", "--", dir); err != nil {
 			return err
 		}
-		_, err = fmt.Fprintf(c.out, "%d events, %d tasks, %d files\n", len(events), len(tasklog.Fold(events)), len(files))
+		_, err = fmt.Fprintf(c.out, "%d events, %d tasks, %d files\n", len(events), len(tasklog.Fold(events)), len(files)-1)
 		return err
 	},
 }
