@@ -3,8 +3,10 @@ package tasklog
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
@@ -14,12 +16,16 @@ import (
 	"time"
 )
 
-// Log はリポジトリ Root の tasks/events/<Replica>/<YYYY-MM>.jsonl に積
-// むイベントログ。Replica はこの clone の名前で、書くのは自分の名前の
-// ディレクトリだけにする。
+// Log はリポジトリ Root の tasks/events/<Replica>/<ISO 年>-W<週>.jsonl
+// に積むイベントログ。Replica はこの clone の名前で、書くのは自分の名前
+// のディレクトリだけにする。週で分けるのは、追記のたびにコミットされる
+// ファイルを小さく保つため。
 type Log struct {
 	Root    string
 	Replica string
+	// Commit があれば、追記したファイルのパスを渡してロックの中で呼ぶ。
+	// 同じ作業ツリーの書き手の git 操作を直列にするため。
+	Commit func(path string) error
 }
 
 // Write は Append に渡す 1 つの書き込み。時計は Append が振る。
@@ -69,7 +75,11 @@ func (l Log) Append(now time.Time, seen Clock, writes []Write) (string, error) {
 		buf.WriteByte('\n')
 		clock.Count++
 	}
-	path := filepath.Join(dir, now.UTC().Format("2006-01")+".jsonl")
+	year, week := now.UTC().ISOWeek()
+	path := filepath.Join(dir, fmt.Sprintf("%04d-W%02d.jsonl", year, week))
+	if err := dropTornLine(path); err != nil {
+		return "", err
+	}
 	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
 	if err != nil {
 		return "", err
@@ -78,7 +88,29 @@ func (l Log) Append(now time.Time, seen Clock, writes []Write) (string, error) {
 		f.Close()
 		return "", err
 	}
-	return path, f.Close()
+	if err := f.Close(); err != nil {
+		return "", err
+	}
+	if l.Commit != nil {
+		if err := l.Commit(path); err != nil {
+			return "", err
+		}
+	}
+	return path, nil
+}
+
+// dropTornLine は path の末尾にある改行で終わらない行を切り落とす。そ
+// の行は落ちた書き手の書きかけで、続けて追記すると次の行と繋がって読め
+// なくなる。ロックの中で呼ぶので、書いている途中の行ではない。
+func dropTornLine(path string) error {
+	b, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) || len(b) == 0 || b[len(b)-1] == '\n' {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return os.Truncate(path, int64(bytes.LastIndexByte(b, '\n')+1))
 }
 
 // lastClock は dir の最新の月のファイルの最後のイベントの時計を返す。
