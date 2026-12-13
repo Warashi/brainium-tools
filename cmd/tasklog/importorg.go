@@ -55,6 +55,7 @@ var importOrgCommand = command{
 		if err != nil {
 			return err
 		}
+		events = stepToRegister(events)
 		slices.SortStableFunc(events, func(a, b tasklog.Event) int { return a.Clock.Compare(b.Clock) })
 		files := map[string]*bytes.Buffer{}
 		for _, e := range events {
@@ -84,9 +85,29 @@ var importOrgCommand = command{
 		if _, err := c.git("commit", "-q", "-m", "task: org の task・inbox・archive をイベントログに移す", "--", dir); err != nil {
 			return err
 		}
-		_, err = fmt.Fprintf(c.out, "%d events, %d tasks, %d files\n", len(events), len(tasklog.Fold(events)), len(files)-1)
+		tasks := 0
+		for id := range tasklog.Fold(events) {
+			if !strings.HasPrefix(id, tasklog.ReservedPrefix) {
+				tasks++
+			}
+		}
+		_, err = fmt.Fprintf(c.out, "%d events, %d tasks, %d files\n", len(events), tasks, len(files)-1)
 		return err
 	},
+}
+
+// stepToRegister は :CURRENT_STEP: を、全体で 1 つの一手の register
+// に移す。
+func stepToRegister(events []tasklog.Event) []tasklog.Event {
+	var out []tasklog.Event
+	for _, e := range events {
+		if e.Key != "prop:CURRENT_STEP" {
+			out = append(out, e)
+			continue
+		}
+		out = append(out, tasklog.Event{Task: firstStep, Key: "current", Value: e.Task + "\t" + e.Value, Clock: e.Clock})
+	}
+	return out
 }
 
 // checkImportCommand は、イベントから組み直した subtree が org の見出し
@@ -111,6 +132,11 @@ var checkImportCommand = command{
 			id := orgimport.ID(e.File, e.ListEntry)
 			t, ok := v.Tasks[id]
 			var diffs []string
+			if step := e.Props["CURRENT_STEP"]; step != "" {
+				if got, gotStep := current(v); got == nil || got.ID != id || gotStep != step {
+					diffs = append(diffs, "一手が register に無い")
+				}
+			}
 			switch {
 			case !ok:
 				diffs = append(diffs, "イベントに無い")
@@ -171,7 +197,8 @@ func canonical(text string) string {
 				out = append(out, ":PROPERTIES: "+strings.Join(props, " | "))
 			}
 		case inProps:
-			if f := strings.Fields(trimmed); len(f) > 0 && f[0] != ":ID:" {
+			// :CURRENT_STEP: は task でなく一手の register に移すので、別に比べる
+			if f := strings.Fields(trimmed); len(f) > 0 && f[0] != ":ID:" && f[0] != ":CURRENT_STEP:" {
 				props = append(props, strings.Join(f, " "))
 			}
 		default:

@@ -261,7 +261,7 @@ func TestImportOrgWritesOnceAndCommits(t *testing.T) {
 
 func TestCheckImportFindsTasksThatDifferFromOrg(t *testing.T) {
 	c := newRepo(t)
-	src := "#+todo: TODO | DONE\n* Next\n** TODO [#A] a :x:\nSCHEDULED: <2026-12-14 Mon>\n:PROPERTIES:\n:ID:       t-a\n:CAPTURED: [2026-12-01 Tue 09:00]\n:END:\n本文\n"
+	src := "#+todo: TODO | DONE\n* Next\n** TODO [#A] a :x:\nSCHEDULED: <2026-12-14 Mon>\n:PROPERTIES:\n:ID:       t-a\n:CAPTURED: [2026-12-01 Tue 09:00]\n:CURRENT_STEP: 開く\n:END:\n本文\n"
 	for name, s := range map[string]string{"tasks.org": src, "inbox.org": "", "tasks.org_archive": ""} {
 		if err := os.WriteFile(filepath.Join(c.root, name), []byte(s), 0o644); err != nil {
 			t.Fatal(err)
@@ -270,6 +270,9 @@ func TestCheckImportFindsTasksThatDifferFromOrg(t *testing.T) {
 	call(t, c, "", "import-org")
 	if got := call(t, c, "", "check-import"); got != "1 tasks, 0 differ\n" {
 		t.Fatalf("check-import = %q", got)
+	}
+	if got := call(t, c, "", "current"); !strings.HasPrefix(got, "status: current\ncurrent_step: 開く\nid: t-a\n") || strings.Contains(got, "CURRENT_STEP") {
+		t.Fatalf("current = %q", got)
 	}
 	call(t, c, "", "set", "t-a", "body=違う本文")
 	cc := *c
