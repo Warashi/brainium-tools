@@ -52,9 +52,19 @@ var (
 // て現れた時刻を返す。
 type FirstSeen func(file, heading string) (time.Time, error)
 
-// Events は root の org ファイルの task をイベントにして返す。
-func Events(root string, firstSeen FirstSeen) ([]tasklog.Event, error) {
-	var events []tasklog.Event
+// Entry は移す task の見出し 1 つ。
+type Entry struct {
+	orgedit.ListEntry
+	// File は見出しのあるファイル、List は置く list、Order はファイルの
+	// 中で task とみなす見出しの何番目か(1 始まり)。
+	File  string
+	List  string
+	Order int
+}
+
+// Entries は root の org ファイルの、task とみなす見出しを返す。
+func Entries(root string) ([]Entry, error) {
+	var all []Entry
 	for _, s := range sources {
 		entries, err := orgedit.ListAll(root, []string{s.file})
 		if err != nil {
@@ -70,12 +80,25 @@ func Events(root string, firstSeen FirstSeen) ([]tasklog.Event, error) {
 				list = e.Outline
 			}
 			n++
-			es, err := entry(s.file, e, list, n, firstSeen)
-			if err != nil {
-				return nil, err
-			}
-			events = append(events, es...)
+			all = append(all, Entry{ListEntry: e, File: s.file, List: list, Order: n})
 		}
+	}
+	return all, nil
+}
+
+// Events は root の org ファイルの task をイベントにして返す。
+func Events(root string, firstSeen FirstSeen) ([]tasklog.Event, error) {
+	entries, err := Entries(root)
+	if err != nil {
+		return nil, err
+	}
+	var events []tasklog.Event
+	for _, e := range entries {
+		es, err := entry(e.File, e.ListEntry, e.List, e.Order, firstSeen)
+		if err != nil {
+			return nil, err
+		}
+		events = append(events, es...)
 	}
 	return events, nil
 }

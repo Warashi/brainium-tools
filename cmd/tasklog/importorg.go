@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -14,11 +16,13 @@ import (
 
 	"github.com/Warashi/brainium-tools/internal/orgimport"
 	"github.com/Warashi/brainium-tools/internal/tasklog"
+	"github.com/Warashi/brainium-tools/internal/taskorg"
 )
 
 func init() {
 	commands["import-org"] = importOrgCommand
-	order = append(order, "import-org")
+	commands["check-import"] = checkImportCommand
+	order = append(order, "import-org", "check-import")
 }
 
 // firstSeen は heading の行を file に足したコミットの時刻を返す。
@@ -83,4 +87,112 @@ var importOrgCommand = command{
 		_, err = fmt.Fprintf(c.out, "%d events, %d tasks, %d files\n", len(events), len(tasklog.Fold(events)), len(files)-1)
 		return err
 	},
+}
+
+// checkImportCommand は、イベントから組み直した subtree が org の見出し
+// と同じかを確かめる。org を消してよいかの判断に使う。
+var checkImportCommand = command{
+	usage: "check-import  tasks.org・inbox.org・tasks.org_archive の各 task を、イベントから org に組み直して元の subtree と比べ、違うものを出す。全部同じなら終了コード 0",
+	run: func(c *context, args []string) error {
+		if len(args) != 0 {
+			return errUsage
+		}
+		entries, err := orgimport.Entries(c.root)
+		if err != nil {
+			return err
+		}
+		v, err := c.view()
+		if err != nil {
+			return err
+		}
+		var b strings.Builder
+		bad := 0
+		for _, e := range entries {
+			id := orgimport.ID(e.File, e.ListEntry)
+			t, ok := v.Tasks[id]
+			var diffs []string
+			switch {
+			case !ok:
+				diffs = append(diffs, "イベントに無い")
+			default:
+				if got := t.Fields["list"]; got != e.List {
+					diffs = append(diffs, fmt.Sprintf("list %q, org %q", got, e.List))
+				}
+				if got := t.Fields["order"]; got != fmt.Sprintf("%05d", e.Order) {
+					diffs = append(diffs, fmt.Sprintf("order %q, org %d", got, e.Order))
+				}
+				want, got := canonical(e.Text), canonical(taskorg.Render(t, e.Level))
+				if want != got {
+					diffs = append(diffs, "subtree:\n"+lineDiff(want, got))
+				}
+			}
+			if len(diffs) > 0 {
+				bad++
+				fmt.Fprintf(&b, "%s %s:%d %s\n  %s\n", id, e.File, e.Order, e.Title, strings.Join(diffs, "\n  "))
+			}
+		}
+		fmt.Fprintf(&b, "%d tasks, %d differ\n", len(entries), bad)
+		if _, err := io.WriteString(c.out, b.String()); err != nil {
+			return err
+		}
+		if bad > 0 {
+			return fmt.Errorf("%d 件が org と違う", bad)
+		}
+		return nil
+	},
+}
+
+// planningRe は計画行の 1 つの項目。
+var planningRe = regexp.MustCompile(`(CLOSED|SCHEDULED|DEADLINE): ([<\[][^]>]*[]>])`)
+
+// canonical は subtree を、org として同じ意味なら同じ文字列になる形にす
+// る。見出しの空白、計画行の項目の順、PROPERTIES の行の順と空白、:ID:
+// の有無(:ID: だけのドロワーの有無も)、行末の空白、空行は比べない。
+func canonical(text string) string {
+	lines := strings.Split(strings.TrimRight(text, "\n"), "\n")
+	out := []string{strings.Join(strings.Fields(lines[0]), " ")}
+	var props []string
+	inProps := false
+	for i, line := range lines[1:] {
+		line = strings.TrimRight(line, " \t")
+		trimmed := strings.TrimSpace(line)
+		switch {
+		case trimmed == "":
+		case i == 0 && planningRe.MatchString(trimmed) && strings.TrimSpace(planningRe.ReplaceAllString(trimmed, "")) == "":
+			items := planningRe.FindAllString(trimmed, -1)
+			slices.Sort(items)
+			out = append(out, strings.Join(items, " "))
+		case trimmed == ":PROPERTIES:" && !inProps && props == nil:
+			inProps = true
+		case inProps && trimmed == ":END:":
+			inProps = false
+			if len(props) > 0 {
+				slices.Sort(props)
+				out = append(out, ":PROPERTIES: "+strings.Join(props, " | "))
+			}
+		case inProps:
+			if f := strings.Fields(trimmed); len(f) > 0 && f[0] != ":ID:" {
+				props = append(props, strings.Join(f, " "))
+			}
+		default:
+			out = append(out, line)
+		}
+	}
+	return strings.Join(out, "\n")
+}
+
+// lineDiff は want と got の最初に食い違う行の前後を出す。
+func lineDiff(want, got string) string {
+	w, g := strings.Split(want, "\n"), strings.Split(got, "\n")
+	i := 0
+	for i < len(w) && i < len(g) && w[i] == g[i] {
+		i++
+	}
+	at := func(ls []string) string {
+		if i < len(ls) {
+			return ls[i]
+		}
+		return "(終わり)"
+	}
+	return fmt.Sprintf("    %d 行目 org:   %s\n    %d 行目 event: %s", i+1, at(w), i+1, at(g))
 }

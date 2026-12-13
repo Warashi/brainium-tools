@@ -250,6 +250,27 @@ func TestImportOrgWritesOnceAndCommits(t *testing.T) {
 	}
 }
 
+func TestCheckImportFindsTasksThatDifferFromOrg(t *testing.T) {
+	c := newRepo(t)
+	src := "#+todo: TODO | DONE\n* Next\n** TODO [#A] a :x:\nSCHEDULED: <2026-12-14 Mon>\n:PROPERTIES:\n:ID:       t-a\n:CAPTURED: [2026-12-01 Tue 09:00]\n:END:\n本文\n"
+	for name, s := range map[string]string{"tasks.org": src, "inbox.org": "", "tasks.org_archive": ""} {
+		if err := os.WriteFile(filepath.Join(c.root, name), []byte(s), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	call(t, c, "", "import-org")
+	if got := call(t, c, "", "check-import"); got != "1 tasks, 0 differ\n" {
+		t.Fatalf("check-import = %q", got)
+	}
+	call(t, c, "", "set", "t-a", "body=違う本文")
+	cc := *c
+	var out strings.Builder
+	cc.in, cc.out = strings.NewReader(""), &out
+	if err := execute(&cc, []string{"check-import"}); err == nil || !strings.Contains(out.String(), "1 tasks, 1 differ") {
+		t.Fatalf("err = %v, out = %s", err, out.String())
+	}
+}
+
 func TestSetRejectsUnknownKeysAndTasks(t *testing.T) {
 	c := newRepo(t)
 	id := strings.TrimSpace(call(t, c, "", "capture", "-title", "a"))
