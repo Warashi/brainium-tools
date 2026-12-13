@@ -38,6 +38,19 @@ func newRepo(t *testing.T) *context {
 	return c
 }
 
+// cloneRepo は a を h.root に clone し、コミットできるよう名前を設定する。
+func cloneRepo(t *testing.T, a, h *context) {
+	t.Helper()
+	if out, err := exec.Command("git", "clone", "-q", a.root, h.root).CombinedOutput(); err != nil {
+		t.Fatalf("clone: %v: %s", err, out)
+	}
+	for _, args := range [][]string{{"config", "user.name", "t"}, {"config", "user.email", "t@example.com"}, {"config", "commit.gpgsign", "false"}} {
+		if _, err := h.git(args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 func call(t *testing.T, c *context, stdin string, args ...string) string {
 	t.Helper()
 	var out strings.Builder
@@ -74,9 +87,7 @@ func TestTwoClonesMergeTheirCapturesWithoutConflict(t *testing.T) {
 	a := newRepo(t)
 	h := *a
 	h.root = t.TempDir()
-	if out, err := exec.Command("git", "clone", "-q", a.root, h.root).CombinedOutput(); err != nil {
-		t.Fatalf("clone: %v: %s", err, out)
-	}
+	cloneRepo(t, a, &h)
 	ida := strings.TrimSpace(call(t, a, "", "capture", "-title", "athena の"))
 	call(t, a, "", "set", ida, "state=TODO")
 	idh := strings.TrimSpace(call(t, &h, "", "capture", "-title", "hestia の"))
@@ -176,9 +187,7 @@ func TestCapturesInBothClonesSurviveCherryPickAndRebase(t *testing.T) {
 			a := newRepo(t)
 			h := *a
 			h.root = t.TempDir()
-			if out, err := exec.Command("git", "clone", "-q", a.root, h.root).CombinedOutput(); err != nil {
-				t.Fatalf("clone: %v: %s", err, out)
-			}
+			cloneRepo(t, a, &h)
 			ida := strings.TrimSpace(call(t, a, "", "capture", "-title", "athena の"))
 			idh := strings.TrimSpace(call(t, &h, "", "capture", "-title", "hestia の"))
 			for _, args := range [][]string{{"fetch", "-q", h.root, "HEAD:refs/heads/hestia"}, carry} {
