@@ -123,9 +123,10 @@ func (c *context) gitEnv(env []string, args ...string) (string, error) {
 	return strings.TrimSpace(string(out)), nil
 }
 
-// log は、書いたファイルを message でコミットする Log を返す。
-func (c *context) log(message string) tasklog.Log {
-	return tasklog.Log{Root: c.root, Commit: func(dir string) error { return c.commit(message, dir) }}
+// log は、書いたログと also(ほかに書いたファイル)を message で 1 つの
+// コミットにする Log を返す。
+func (c *context) log(message string, also ...string) tasklog.Log {
+	return tasklog.Log{Root: c.root, Commit: func(dir string) error { return c.commit(message, append(also, dir)...) }}
 }
 
 // view は投影を clone ごとのキャッシュから開く。
@@ -140,13 +141,14 @@ func (c *context) view() (*tasklog.View, error) {
 	return tasklog.OpenView(cache, tasklog.Log{Root: c.root})
 }
 
-// write は writes を 1 回の追記とコミットにする。
-func (c *context) write(message string, writes []tasklog.Write) error {
+// write は writes を 1 回の追記とコミットにする。also は同じコミットに
+// 入れる、ほかに書いたファイル。
+func (c *context) write(message string, writes []tasklog.Write, also ...string) error {
 	v, err := c.view()
 	if err != nil {
 		return err
 	}
-	_, err = c.log(message).Append(c.now(), v.Seen, writes)
+	_, err = c.log(message, also...).Append(c.now(), v.Seen, writes)
 	return err
 }
 

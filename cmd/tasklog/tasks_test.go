@@ -69,4 +69,7 @@ func TestJournalWritesTheEntryIntoTheDailyNote(t *testing.T) {
 	if st, _ := c.git("status", "--porcelain"); st != "" {
 		t.Fatalf("uncommitted changes remain: %s", st)
 	}
+	if n, _ := c.git("rev-list", "--count", "HEAD"); n != "3" {
+		t.Fatalf("commits = %s, want init, capture and one refile", n)
+	}
 }

@@ -152,12 +152,9 @@ var journalCommand = command{
 		if err != nil {
 			return err
 		}
-		message := fmt.Sprintf("refile: 「%s」を journal に送る", t.Fields["title"])
-		for _, path := range changed {
-			if err := c.commit(message, path); err != nil {
-				return err
-			}
-		}
-		return c.write(message, []tasklog.Write{{Task: t.ID, Key: "list", Value: tasklog.JournalList}})
+		// journal の org と list の書き換えを 1 つのコミットにする。分けると、
+		// 間の状態で同じ ID が journal と inbox の両方に残る
+		return c.write(fmt.Sprintf("refile: 「%s」を journal に送る", t.Fields["title"]),
+			[]tasklog.Write{{Task: t.ID, Key: "list", Value: tasklog.JournalList}}, changed...)
 	},
 }

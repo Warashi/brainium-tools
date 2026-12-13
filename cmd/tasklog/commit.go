@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// commit は path(ファイルかディレクトリ)の今の内容を、HEAD の上の 1
+// commit は paths(ファイルかディレクトリ)の今の内容を、HEAD の上の 1
 // つのコミットにする。
 //
 // git commit -- <path> は使わない。同じ作業ツリーで別のセッションが
@@ -16,7 +16,7 @@ import (
 // index から消えることがある(git 2.47.3 で再現)。そこで自分専用の
 // index でコミットを作って HEAD を比較つきで進め、共有の index には最後
 // に dir の行を合わせるだけにする。
-func (c *context) commit(message, path string) error {
+func (c *context) commit(message string, paths ...string) error {
 	gitDir, err := c.git("rev-parse", "--absolute-git-dir")
 	if err != nil {
 		return err
@@ -34,12 +34,12 @@ func (c *context) commit(message, path string) error {
 	os.Remove(index.Name())
 	env := []string{"GIT_INDEX_FILE=" + index.Name()}
 	deadline := time.Now().Add(c.lockWait)
-	if err := retry(deadline, func() error { return c.commitOnce(env, message, path) }); err != nil {
+	if err := retry(deadline, func() error { return c.commitOnce(env, message, paths) }); err != nil {
 		return err
 	}
-	// 共有の index の path を HEAD に合わせる。古いままだと、status が
-	// path を「HEAD から戻す変更」として出す。
-	return retry(deadline, func() error { _, err := c.git("add", "--", path); return err })
+	// 共有の index の paths を HEAD に合わせる。古いままだと、status が
+	// paths を「HEAD から戻す変更」として出す。
+	return retry(deadline, func() error { _, err := c.git(append([]string{"add", "--"}, paths...)...); return err })
 }
 
 // retry は、別の git がロックを持っている間 deadline まで fn をやり直す。
@@ -55,7 +55,7 @@ func retry(deadline time.Time, fn func() error) error {
 
 var errHeadMoved = errors.New("HEAD moved")
 
-func (c *context) commitOnce(env []string, message, path string) error {
+func (c *context) commitOnce(env []string, message string, paths []string) error {
 	head, err := c.git("rev-parse", "--verify", "HEAD")
 	if err != nil {
 		return err
@@ -63,7 +63,7 @@ func (c *context) commitOnce(env []string, message, path string) error {
 	if _, err := c.gitEnv(env, "read-tree", head); err != nil {
 		return err
 	}
-	if _, err := c.gitEnv(env, "add", "--", path); err != nil {
+	if _, err := c.gitEnv(env, append([]string{"add", "--"}, paths...)...); err != nil {
 		return err
 	}
 	tree, err := c.gitEnv(env, "write-tree")
