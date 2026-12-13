@@ -281,7 +281,7 @@ var listCommand = command{
 		}
 		var ts []*tasklog.Task
 		for _, t := range v.Tasks {
-			if strings.HasPrefix(t.ID, reservedPrefix) {
+			if strings.HasPrefix(t.ID, tasklog.ReservedPrefix) {
 				continue
 			}
 			if len(args) == 0 || slices.Contains(args, t.Fields["list"]) {

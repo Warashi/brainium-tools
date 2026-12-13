@@ -30,7 +30,7 @@ func init() {
 // つなので、task ごとのキーでなく 1 つのキー current に「task の ID・タ
 // ブ・一手」を置く。task ごとに置くと、2 つの clone の一手が合流後に両
 // 方残る。
-const firstStep = reservedPrefix + "first-step"
+const firstStep = tasklog.ReservedPrefix + "first-step"
 
 // current は渡してある一手の task と一手を返す。無ければ t が nil。
 func current(v *tasklog.View) (t *tasklog.Task, step string) {

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/Warashi/brainium-tools/internal/orgedit"
 	"github.com/Warashi/brainium-tools/internal/tasklog"
@@ -23,14 +24,6 @@ func init() {
 	commands["journal"] = journalCommand
 }
 
-// reservedPrefix で始まる ID は task でない値(first-step の一手など)に
-// 使い、一覧に出さない。
-const reservedPrefix = "@"
-
-// journalList は journal へ送った inbox の entry の list。その task の
-// 正本は journal の org になる。
-const journalList = "journal"
-
 // task は view と ID の task を返す。
 func (c *context) task(id string) (*tasklog.View, *tasklog.Task, error) {
 	v, err := c.view()
@@ -38,7 +31,7 @@ func (c *context) task(id string) (*tasklog.View, *tasklog.Task, error) {
 		return nil, nil, err
 	}
 	t, ok := v.Tasks[id]
-	if !ok || id == "" || id[:1] == reservedPrefix {
+	if !ok || id == "" || strings.HasPrefix(id, tasklog.ReservedPrefix) {
 		return nil, nil, fmt.Errorf("ID %s の task が無い", id)
 	}
 	return v, t, nil
@@ -165,6 +158,6 @@ var journalCommand = command{
 				return err
 			}
 		}
-		return c.write(message, []tasklog.Write{{Task: t.ID, Key: "list", Value: journalList}})
+		return c.write(message, []tasklog.Write{{Task: t.ID, Key: "list", Value: tasklog.JournalList}})
 	},
 }

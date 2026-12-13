@@ -3,6 +3,7 @@
 package orglint
 
 import (
+	"bytes"
 	"fmt"
 	"io/fs"
 	"path"
@@ -13,6 +14,7 @@ import (
 	"time"
 
 	"github.com/Warashi/brainium-tools/internal/org"
+	"github.com/Warashi/brainium-tools/internal/tasklog"
 )
 
 // fillColumn は本文を折り返す桁数。Emacs の fill-column に合わせる。
@@ -119,7 +121,11 @@ func Run(fsys fs.FS, targets ...string) ([]Problem, error) {
 		problems = append(problems, checkTaskLength(f)...)
 		problems = append(problems, checkFormat(f)...)
 	}
-	problems = append(problems, checkIDs(files, archives)...)
+	events, err := eventTasks(fsys)
+	if err != nil {
+		return nil, err
+	}
+	problems = append(problems, checkIDs(files, append(archives, events))...)
 	dirs, err := checkFlatDirs(fsys)
 	if err != nil {
 		return nil, err
@@ -499,6 +505,36 @@ func readAll(fsys fs.FS, list func(fs.FS) ([]string, error)) ([]orgFile, error) 
 		files = append(files, parseOrg(p, data))
 	}
 	return files, nil
+}
+
+// eventTasks は tasks/events のイベントログの task を、ID だけを持つ
+// orgFile にして返す。journal へ送った entry は journal の org が ID を持
+// つので除く。
+func eventTasks(fsys fs.FS) (orgFile, error) {
+	f := orgFile{path: "tasks/events"}
+	paths, err := fs.Glob(fsys, "tasks/events/*.jsonl")
+	if err != nil {
+		return f, err
+	}
+	var all []tasklog.Event
+	for _, p := range paths {
+		b, err := fs.ReadFile(fsys, p)
+		if err != nil {
+			return f, err
+		}
+		events, err := tasklog.Parse(p, b[:bytes.LastIndexByte(b, '\n')+1])
+		if err != nil {
+			return f, err
+		}
+		all = append(all, events...)
+	}
+	for id, t := range tasklog.Fold(all) {
+		if !strings.HasPrefix(id, tasklog.ReservedPrefix) && t.Fields["list"] != tasklog.JournalList {
+			f.ids = append(f.ids, id)
+		}
+	}
+	slices.Sort(f.ids)
+	return f, nil
 }
 
 // checkIDs は ID の重複とリンク先の存在を検査する。archives は ID を

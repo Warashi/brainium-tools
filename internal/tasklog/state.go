@@ -36,6 +36,14 @@ func (e Event) later(d Event) bool {
 	return cmp.Or(e.Clock.Compare(d.Clock), cmp.Compare(e.Value, d.Value)) > 0
 }
 
+// ReservedPrefix で始まる ID は task でない値(first-step の一手など)に
+// 使う。
+const ReservedPrefix = "@"
+
+// JournalList は journal へ送った inbox の entry の list。その task の
+// 正本は journal の org になる。
+const JournalList = "journal"
+
 // Task は 1 つの task を畳んだ状態。
 type Task struct {
 	ID     string

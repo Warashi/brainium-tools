@@ -183,11 +183,12 @@ func ReadFile(path string) ([]Event, []byte, error) {
 		return nil, nil, err
 	}
 	b = b[:bytes.LastIndexByte(b, '\n')+1]
-	events, err := parse(path, b)
+	events, err := Parse(path, b)
 	return events, b, err
 }
 
-func parse(path string, b []byte) ([]Event, error) {
+// Parse は 1 行 1 イベントの b を読む。path はエラーに出す名前。
+func Parse(path string, b []byte) ([]Event, error) {
 	var events []Event
 	for i, line := range bytes.Split(bytes.TrimSuffix(b, []byte("\n")), []byte("\n")) {
 		if len(line) == 0 {

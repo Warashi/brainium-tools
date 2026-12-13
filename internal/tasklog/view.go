@@ -91,7 +91,7 @@ func (v *View) update(log Log) (bool, error) {
 			}
 			from = old.Size
 		}
-		events, err := parse(path, b[from:])
+		events, err := Parse(path, b[from:])
 		if err != nil {
 			return false, err
 		}
