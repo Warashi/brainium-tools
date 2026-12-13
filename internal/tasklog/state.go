@@ -40,9 +40,17 @@ func (e Event) later(d Event) bool {
 // 使う。
 const ReservedPrefix = "@"
 
-// JournalList は journal へ送った inbox の entry の list。その task の
-// 正本は journal の org になる。
-const JournalList = "journal"
+// list の値。
+const (
+	// JournalList は journal へ送った inbox の entry の list。その task
+	// の正本は journal の org になる。
+	JournalList = "journal"
+	// DiscardedList は notes へ書き写したか捨てた inbox の entry の list。
+	DiscardedList = "discarded"
+)
+
+// Lists は task を置ける list。
+var Lists = []string{"Next", "Waiting", "Someday", "inbox", "archive", JournalList, DiscardedList}
 
 // Task は 1 つの task を畳んだ状態。
 type Task struct {

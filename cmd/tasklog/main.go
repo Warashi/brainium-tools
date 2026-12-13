@@ -216,6 +216,9 @@ var setCommand = command{
 			if !ok || !validKey(k) {
 				return fmt.Errorf("%q は KEY=VALUE でないか、書けないキー", kv)
 			}
+			if k == "list" && !slices.Contains(tasklog.Lists, val) {
+				return fmt.Errorf("list %q は無い。%s のどれか", val, strings.Join(tasklog.Lists, "・"))
+			}
 			if val == "-" {
 				if stdin {
 					return errors.New("標準入力を読むキーは 1 つまで")

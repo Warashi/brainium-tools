@@ -509,7 +509,7 @@ func readAll(fsys fs.FS, list func(fs.FS) ([]string, error)) ([]orgFile, error) 
 
 // eventTasks は tasks/events のイベントログの task を、ID だけを持つ
 // orgFile にして返す。journal へ送った entry は journal の org が ID を持
-// つので除く。
+// つので、捨てた entry は指す先が無いので除く。
 func eventTasks(fsys fs.FS) (orgFile, error) {
 	f := orgFile{path: "tasks/events"}
 	paths, err := fs.Glob(fsys, "tasks/events/*.jsonl")
@@ -529,7 +529,7 @@ func eventTasks(fsys fs.FS) (orgFile, error) {
 		all = append(all, events...)
 	}
 	for id, t := range tasklog.Fold(all) {
-		if !strings.HasPrefix(id, tasklog.ReservedPrefix) && t.Fields["list"] != tasklog.JournalList {
+		if list := t.Fields["list"]; !strings.HasPrefix(id, tasklog.ReservedPrefix) && list != tasklog.JournalList && list != tasklog.DiscardedList {
 			f.ids = append(f.ids, id)
 		}
 	}
