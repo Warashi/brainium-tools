@@ -31,8 +31,8 @@ type context struct {
 	newID func() string
 	in    io.Reader
 	out   io.Writer
-	// lockWait は、別の git 操作が index.lock を持っている間、コミット
-	// を待つ長さ。
+	// lockWait は、別の git が index か HEAD のロックを持っている間、コ
+	// ミットを待つ長さ。
 	lockWait time.Duration
 }
 
@@ -102,7 +102,15 @@ var errUsage = errors.New("usage")
 
 // git は root で git を実行し、標準出力を返す。
 func (c *context) git(args ...string) (string, error) {
+	return c.gitEnv(nil, args...)
+}
+
+// gitEnv は env を足した環境で git を実行する。
+func (c *context) gitEnv(env []string, args ...string) (string, error) {
 	cmd := exec.Command("git", append([]string{"-C", c.root}, args...)...)
+	// 読むだけの git が index を書き戻して、その間に別のセッションが add
+	// した内容を消さないように。
+	cmd.Env = append(append(os.Environ(), "GIT_OPTIONAL_LOCKS=0"), env...)
 	var stderr strings.Builder
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()
@@ -114,33 +122,7 @@ func (c *context) git(args ...string) (string, error) {
 
 // log は、書いたファイルを message でコミットする Log を返す。
 func (c *context) log(message string) tasklog.Log {
-	return tasklog.Log{Root: c.root, Commit: func(paths ...string) error {
-		for _, path := range paths {
-			if _, err := c.gitWaitingIndex("add", "--", path); err != nil {
-				return err
-			}
-		}
-		// 同じ作業ツリーの別の書き手が先にコミットに含めていれば、差分は無い
-		if _, err := c.git(append([]string{"diff", "--cached", "--quiet", "--"}, paths...)...); err == nil {
-			return nil
-		}
-		_, err := c.gitWaitingIndex(append([]string{"commit", "-q", "-m", message, "--"}, paths...)...)
-		return err
-	}}
-}
-
-// gitWaitingIndex は git を実行し、index.lock を取れずに失敗したら
-// lockWait の間やり直す。flock は tasklog 同士しか直列にせず、同じ作業
-// ツリーで notes や journal をコミットする git とは index を取り合うため。
-func (c *context) gitWaitingIndex(args ...string) (string, error) {
-	deadline := time.Now().Add(c.lockWait)
-	for {
-		out, err := c.git(args...)
-		if err == nil || !strings.Contains(err.Error(), "index.lock") || time.Now().After(deadline) {
-			return out, err
-		}
-		time.Sleep(50 * time.Millisecond)
-	}
+	return tasklog.Log{Root: c.root, Commit: func(dir string) error { return c.commit(message, dir) }}
 }
 
 // view は投影を clone ごとのキャッシュから開く。

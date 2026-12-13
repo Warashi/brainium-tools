@@ -115,19 +115,19 @@ func TestWritesCommitAlongsideAnotherGitCommittingNotes(t *testing.T) {
 		for i := range 10 {
 			name := fmt.Sprintf("note%d.org", i)
 			os.WriteFile(filepath.Join(c.root, name), []byte("x\n"), 0o644)
-			for {
-				_, err := c.git("add", "--", name)
-				if err == nil {
-					break
+			for _, args := range [][]string{{"add", "--", name}, {"commit", "-q", "-m", name, "--", name}} {
+				deadline := time.Now().Add(10 * time.Second)
+				for {
+					_, err := c.git(args...)
+					if err == nil {
+						break
+					}
+					if time.Now().After(deadline) {
+						t.Errorf("outside git: %v", err)
+						return
+					}
+					time.Sleep(10 * time.Millisecond)
 				}
-				time.Sleep(10 * time.Millisecond)
-			}
-			for {
-				_, err := c.git("commit", "-q", "-m", name, "--", name)
-				if err == nil {
-					break
-				}
-				time.Sleep(10 * time.Millisecond)
 			}
 		}
 	})
@@ -139,7 +139,8 @@ func TestWritesCommitAlongsideAnotherGitCommittingNotes(t *testing.T) {
 		t.Fatalf("uncommitted changes remain: %s", st)
 	}
 	if n, _ := c.git("rev-list", "--count", "HEAD"); n != "21" {
-		t.Fatalf("commits = %s, want init + 10 notes + 10 captures", n)
+		l, _ := c.git("log", "--stat", "--format=%s")
+		t.Fatalf("commits = %s, want init + 10 notes + 10 captures\n%s", n, l)
 	}
 }
 
@@ -165,6 +166,50 @@ func TestCaptureStillPrintsTheIDWhenTheCommitFails(t *testing.T) {
 	}
 	if got := call(t, c, "", "list"); got != "id-1\tinbox\tTODO\t\ta\t\n" {
 		t.Fatalf("list = %q", got)
+	}
+}
+
+func TestCapturesInBothClonesSurviveCherryPickAndRebase(t *testing.T) {
+	// 両方の clone が同じ週のファイルを新しく作る(週の初め)
+	for _, carry := range [][]string{{"cherry-pick", "hestia"}, {"rebase", "-q", "hestia"}} {
+		t.Run(carry[0], func(t *testing.T) {
+			a := newRepo(t)
+			h := *a
+			h.root = t.TempDir()
+			if out, err := exec.Command("git", "clone", "-q", a.root, h.root).CombinedOutput(); err != nil {
+				t.Fatalf("clone: %v: %s", err, out)
+			}
+			ida := strings.TrimSpace(call(t, a, "", "capture", "-title", "athena の"))
+			idh := strings.TrimSpace(call(t, &h, "", "capture", "-title", "hestia の"))
+			for _, args := range [][]string{{"fetch", "-q", h.root, "HEAD:refs/heads/hestia"}, carry} {
+				if _, err := a.git(args...); err != nil {
+					t.Fatal(err)
+				}
+			}
+			got := call(t, a, "", "list")
+			for _, id := range []string{ida, idh} {
+				if !strings.Contains(got, id) {
+					t.Fatalf("list lacks %s:\n%s", id, got)
+				}
+			}
+		})
+	}
+}
+
+func TestALineLeftUncommittedInLastWeekIsCommittedByTheNextWrite(t *testing.T) {
+	c := newRepo(t)
+	lock := filepath.Join(c.root, ".git", "index.lock")
+	os.WriteFile(lock, nil, 0o644)
+	cc := *c
+	cc.in, cc.out = strings.NewReader(""), &strings.Builder{}
+	if err := execute(&cc, []string{"capture", "-title", "a"}); err == nil {
+		t.Fatal("commit succeeded while the index was locked")
+	}
+	os.Remove(lock)
+	c.now = func() time.Time { return now.AddDate(0, 0, 7) }
+	call(t, c, "", "capture", "-title", "b")
+	if st, _ := c.git("status", "--porcelain"); st != "" {
+		t.Fatalf("uncommitted changes remain: %s", st)
 	}
 }
 

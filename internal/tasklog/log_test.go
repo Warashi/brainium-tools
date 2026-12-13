@@ -33,16 +33,16 @@ func TestAppendWritesToTheWeekFile(t *testing.T) {
 
 func TestAppendPlacesUnionMergeAttributesAndCommitsThem(t *testing.T) {
 	root := t.TempDir()
-	var commits [][]string
-	log := tasklog.Log{Root: root, Commit: func(paths ...string) error { commits = append(commits, paths); return nil }}
+	var commits []string
+	log := tasklog.Log{Root: root, Commit: func(dir string) error { commits = append(commits, dir); return nil }}
 	mustAppend(t, log, "a", "state", "TODO")
 	mustAppend(t, log, "a", "state", "DONE")
 	attrs := filepath.Join(root, "tasks", "events", ".gitattributes")
 	if b, _ := os.ReadFile(attrs); string(b) != tasklog.Attributes {
 		t.Fatalf(".gitattributes = %q", b)
 	}
-	week := filepath.Join(root, "tasks", "events", "2026-W50.jsonl")
-	if want := [][]string{{attrs, week}, {attrs, week}}; !reflect.DeepEqual(commits, want) {
+	dir := filepath.Join(root, "tasks", "events")
+	if want := []string{dir, dir}; !reflect.DeepEqual(commits, want) {
 		t.Fatalf("commits = %v, want %v", commits, want)
 	}
 }
@@ -114,7 +114,7 @@ func TestAppendDropsATornLineLeftByACrashedWriter(t *testing.T) {
 }
 
 func TestAppendReportsALineWrittenButNotCommitted(t *testing.T) {
-	log := tasklog.Log{Root: t.TempDir(), Commit: func(...string) error { return errors.New("index.lock") }}
+	log := tasklog.Log{Root: t.TempDir(), Commit: func(string) error { return errors.New("index.lock") }}
 	path, err := log.Append(dec, tasklog.Clock{}, []tasklog.Write{{Task: "a", Key: "state", Value: "TODO"}})
 	var u *tasklog.UncommittedError
 	if !errors.As(err, &u) || u.Path != path {
@@ -128,7 +128,7 @@ func TestAppendReportsALineWrittenButNotCommitted(t *testing.T) {
 func TestAppendCommitsTheFileWhileHoldingTheLock(t *testing.T) {
 	// flock は race detector から見えないので、重なりは atomic で数える
 	var inside, committed atomic.Int32
-	log := tasklog.Log{Root: t.TempDir(), Commit: func(...string) error {
+	log := tasklog.Log{Root: t.TempDir(), Commit: func(string) error {
 		if inside.Add(1) != 1 {
 			t.Error("commits overlapped")
 		}

@@ -19,9 +19,11 @@ import (
 // 分けるのは、追記のたびにコミットされるファイルを小さく保つため。
 type Log struct {
 	Root string
-	// Commit があれば、.gitattributes と追記したファイルのパスを渡して
-	// ロックの中で呼ぶ。同じ作業ツリーの書き手の git 操作を直列にするため。
-	Commit func(paths ...string) error
+	// Commit があれば、ログのディレクトリを渡してロックの中で呼ぶ。同じ
+	// 作業ツリーの書き手の git 操作を直列にするため。ファイルでなくディ
+	// レクトリを渡すのは、コミットに失敗して残った行が別の週のファイル
+	// にあっても次の書き込みで入るように。
+	Commit func(dir string) error
 }
 
 // Write は Append に渡す 1 つの書き込み。時計は Append が振る。
@@ -52,8 +54,6 @@ func (l Log) Append(now time.Time, seen Clock, writes []Write) (string, error) {
 	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX); err != nil {
 		return "", err
 	}
-	// .gitattributes は毎回コミットに渡す。置いた回のコミットが失敗して
-	// も、次の書き込みで入るように。
 	attrs := filepath.Join(dir, ".gitattributes")
 	if _, err := os.Stat(attrs); errors.Is(err, fs.ErrNotExist) {
 		if err := os.WriteFile(attrs, []byte(Attributes), 0o644); err != nil {
@@ -95,7 +95,7 @@ func (l Log) Append(now time.Time, seen Clock, writes []Write) (string, error) {
 		return "", err
 	}
 	if l.Commit != nil {
-		if err := l.Commit(attrs, path); err != nil {
+		if err := l.Commit(dir); err != nil {
 			return path, &UncommittedError{Path: path, Err: err}
 		}
 	}
