@@ -1,0 +1,72 @@
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestTodoClosesAndRepeats(t *testing.T) {
+	c := newRepo(t)
+	a := strings.TrimSpace(call(t, c, "", "capture", "-title", "a"))
+	r := strings.TrimSpace(call(t, c, "", "capture", "-title", "r"))
+	call(t, c, "", "set", r, "scheduled=<2026-12-12 Sat ++1w>", "state=TODO")
+	call(t, c, "", "todo", a, "DONE")
+	call(t, c, "", "todo", r, "DONE")
+	if got := call(t, c, "", "show", a); !strings.Contains(got, "closed: [2026-12-13 Sun 16:00]\n") || !strings.Contains(got, "state: DONE\n") {
+		t.Errorf("a:\n%s", got)
+	}
+	if got := call(t, c, "", "show", r); !strings.Contains(got, "scheduled: <2026-12-19 Sat ++1w>\n") || !strings.Contains(got, "state: TODO\n") {
+		t.Errorf("r:\n%s", got)
+	}
+}
+
+func TestMovePlacesAtTheEndOrBesideATask(t *testing.T) {
+	c := newRepo(t)
+	var ids []string
+	for _, title := range []string{"a", "b", "c", "d"} {
+		ids = append(ids, strings.TrimSpace(call(t, c, "", "capture", "-title", title)))
+	}
+	a, b, cc, d := ids[0], ids[1], ids[2], ids[3]
+	call(t, c, "", "move", a, "Someday")
+	call(t, c, "", "move", b, "Someday")
+	call(t, c, "", "move", cc, "Someday", "-before", a)
+	call(t, c, "", "move", d, "Someday", "-after", cc)
+	var got []string
+	for _, line := range strings.Split(strings.TrimSpace(call(t, c, "", "list", "Someday")), "\n") {
+		got = append(got, strings.Split(line, "\t")[4])
+	}
+	if strings.Join(got, " ") != "c d a b" {
+		t.Fatalf("Someday = %v, want c d a b", got)
+	}
+}
+
+func TestWorkMarksTheTask(t *testing.T) {
+	c := newRepo(t)
+	a := strings.TrimSpace(call(t, c, "", "capture", "-title", "a"))
+	call(t, c, "", "work", a)
+	if got := call(t, c, "", "show", a); !strings.Contains(got, "prop:WORKING: [2026-12-13 Sun 16:00]\n") {
+		t.Fatalf("show:\n%s", got)
+	}
+}
+
+func TestJournalWritesTheEntryIntoTheDailyNote(t *testing.T) {
+	c := newRepo(t)
+	a := strings.TrimSpace(call(t, c, "今日のこと\n", "capture", "-title", "a"))
+	call(t, c, "", "journal", a)
+	b, err := os.ReadFile(filepath.Join(c.root, "journal", "2026", "2026-12-13.org"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "* a\n:PROPERTIES:\n:ID:       " + a + "\n:CAPTURED: [2026-12-13 Sun 16:00]\n:END:\n今日のこと\n"
+	if !strings.HasSuffix(string(b), want) || !strings.Contains(string(b), "#+title: 2026-12-13\n") {
+		t.Fatalf("daily note:\n%s", b)
+	}
+	if got := call(t, c, "", "list", "inbox"); got != "" {
+		t.Fatalf("inbox still lists: %q", got)
+	}
+	if st, _ := c.git("status", "--porcelain"); st != "" {
+		t.Fatalf("uncommitted changes remain: %s", st)
+	}
+}

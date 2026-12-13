@@ -9,6 +9,7 @@
 package main
 
 import (
+	"cmp"
 	"crypto/rand"
 	"errors"
 	"fmt"
@@ -22,6 +23,8 @@ import (
 
 	"github.com/Warashi/brainium-tools/internal/repo"
 	"github.com/Warashi/brainium-tools/internal/tasklog"
+	"github.com/Warashi/brainium-tools/internal/taskorg"
+	"github.com/Warashi/brainium-tools/internal/taskpick"
 )
 
 // context はサブコマンドが共有する実行時の値。
@@ -243,24 +246,30 @@ var showCommand = command{
 		if !ok {
 			return fmt.Errorf("ID %s の task が無い", args[0])
 		}
-		var b strings.Builder
-		fmt.Fprintf(&b, "id: %s\n", t.ID)
-		keys := slices.Sorted(func(yield func(string) bool) {
-			for k := range t.Fields {
-				if k != "body" && !yield(k) {
-					return
-				}
-			}
-		})
-		for _, k := range keys {
-			fmt.Fprintf(&b, "%s: %s\n", k, t.Fields[k])
-		}
-		if body := t.Fields["body"]; body != "" {
-			fmt.Fprintf(&b, "\n%s\n", body)
-		}
-		_, err = io.WriteString(c.out, b.String())
+		_, err = io.WriteString(c.out, showTask(t))
 		return err
 	},
+}
+
+// showTask は task のキーを「キー: 値」の行で名前の順に並べ、最後に空
+// 行と本文を置く。
+func showTask(t *tasklog.Task) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "id: %s\n", t.ID)
+	keys := slices.Sorted(func(yield func(string) bool) {
+		for k := range t.Fields {
+			if k != "body" && !yield(k) {
+				return
+			}
+		}
+	})
+	for _, k := range keys {
+		fmt.Fprintf(&b, "%s: %s\n", k, t.Fields[k])
+	}
+	if body := t.Fields["body"]; body != "" {
+		fmt.Fprintf(&b, "\n%s\n", body)
+	}
+	return b.String()
 }
 
 var listCommand = command{
@@ -272,24 +281,20 @@ var listCommand = command{
 		}
 		var ts []*tasklog.Task
 		for _, t := range v.Tasks {
+			if strings.HasPrefix(t.ID, reservedPrefix) {
+				continue
+			}
 			if len(args) == 0 || slices.Contains(args, t.Fields["list"]) {
 				ts = append(ts, t)
 			}
 		}
 		slices.SortFunc(ts, func(a, b *tasklog.Task) int {
-			return strings.Compare(a.Fields["list"]+"\x00"+a.Fields["order"]+"\x00"+a.ID, b.Fields["list"]+"\x00"+b.Fields["order"]+"\x00"+b.ID)
+			return cmp.Or(strings.Compare(a.Fields["list"], b.Fields["list"]), taskpick.ByOrder(a, b))
 		})
 		var b strings.Builder
 		for _, t := range ts {
-			var tags []string
-			for k := range t.Fields {
-				if name, ok := strings.CutPrefix(k, "tag:"); ok {
-					tags = append(tags, name)
-				}
-			}
-			slices.Sort(tags)
 			f := t.Fields
-			fmt.Fprintf(&b, "%s\t%s\t%s\t%s\t%s\t%s\n", t.ID, f["list"], f["state"], f["priority"], f["title"], strings.Join(tags, " "))
+			fmt.Fprintf(&b, "%s\t%s\t%s\t%s\t%s\t%s\n", t.ID, f["list"], f["state"], f["priority"], f["title"], strings.Join(taskorg.Tags(t), " "))
 		}
 		_, err = io.WriteString(c.out, b.String())
 		return err

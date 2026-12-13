@@ -56,11 +56,12 @@ func In(tasks map[string]*tasklog.Task, list string) []*tasklog.Task {
 			in = append(in, t)
 		}
 	}
-	slices.SortFunc(in, byOrder)
+	slices.SortFunc(in, ByOrder)
 	return in
 }
 
-func byOrder(a, b *tasklog.Task) int {
+// ByOrder は order の数で、同じなら ID で並べる。
+func ByOrder(a, b *tasklog.Task) int {
 	return cmp.Or(cmp.Compare(Order(a), Order(b)), strings.Compare(a.ID, b.ID))
 }
 
@@ -79,7 +80,7 @@ func Choose(tasks map[string]*tasklog.Task, now time.Time, keep []string) Pick {
 		all = append(all, t)
 	}
 	slices.SortFunc(all, func(a, b *tasklog.Task) int {
-		return cmp.Or(strings.Compare(a.Fields["list"], b.Fields["list"]), byOrder(a, b))
+		return cmp.Or(strings.Compare(a.Fields["list"], b.Fields["list"]), ByOrder(a, b))
 	})
 	busy := map[string]bool{}
 	for _, t := range all {
