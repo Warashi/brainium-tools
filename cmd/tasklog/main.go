@@ -3,6 +3,9 @@
 // で行うので、同じ作業ツリーの複数のセッションが並行して呼べる。
 //
 //	tasklog [-C DIR] <subcommand> [args]
+//
+// 追記はできたがコミットできなかったときは終了コード 3 で終わる。書き込
+// みは済んでいるので、やり直さない。
 package main
 
 import (
@@ -28,6 +31,9 @@ type context struct {
 	newID func() string
 	in    io.Reader
 	out   io.Writer
+	// lockWait は、別の git 操作が index.lock を持っている間、コミット
+	// を待つ長さ。
+	lockWait time.Duration
 }
 
 type command struct {
@@ -45,8 +51,15 @@ var commands = map[string]command{
 var order = []string{"capture", "set", "show", "list"}
 
 func main() {
-	if err := run(os.Args[1:]); err != nil {
+	err := run(os.Args[1:])
+	if err != nil {
 		fmt.Fprintln(os.Stderr, "tasklog:", err)
+	}
+	var uncommitted *tasklog.UncommittedError
+	switch {
+	case errors.As(err, &uncommitted):
+		os.Exit(3)
+	case err != nil:
 		os.Exit(2)
 	}
 }
@@ -63,7 +76,7 @@ func run(args []string) error {
 	if err != nil {
 		return err
 	}
-	return execute(&context{root: root, now: time.Now, newID: newUUID, in: os.Stdin, out: os.Stdout}, args)
+	return execute(&context{root: root, now: time.Now, newID: newUUID, in: os.Stdin, out: os.Stdout, lockWait: 10 * time.Second}, args)
 }
 
 func execute(c *context, args []string) error {
@@ -103,7 +116,7 @@ func (c *context) git(args ...string) (string, error) {
 func (c *context) log(message string) tasklog.Log {
 	return tasklog.Log{Root: c.root, Commit: func(paths ...string) error {
 		for _, path := range paths {
-			if _, err := c.git("add", "--", path); err != nil {
+			if _, err := c.gitWaitingIndex("add", "--", path); err != nil {
 				return err
 			}
 		}
@@ -111,9 +124,23 @@ func (c *context) log(message string) tasklog.Log {
 		if _, err := c.git(append([]string{"diff", "--cached", "--quiet", "--"}, paths...)...); err == nil {
 			return nil
 		}
-		_, err := c.git(append([]string{"commit", "-q", "-m", message, "--"}, paths...)...)
+		_, err := c.gitWaitingIndex(append([]string{"commit", "-q", "-m", message, "--"}, paths...)...)
 		return err
 	}}
+}
+
+// gitWaitingIndex は git を実行し、index.lock を取れずに失敗したら
+// lockWait の間やり直す。flock は tasklog 同士しか直列にせず、同じ作業
+// ツリーで notes や journal をコミットする git とは index を取り合うため。
+func (c *context) gitWaitingIndex(args ...string) (string, error) {
+	deadline := time.Now().Add(c.lockWait)
+	for {
+		out, err := c.git(args...)
+		if err == nil || !strings.Contains(err.Error(), "index.lock") || time.Now().After(deadline) {
+			return out, err
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
 }
 
 // view は投影を clone ごとのキャッシュから開く。
@@ -155,10 +182,13 @@ var captureCommand = command{
 			{Task: id, Key: "prop:CAPTURED", Value: c.now().Format("[2006-01-02 Mon 15:04]")},
 			{Task: id, Key: "body", Value: strings.TrimRight(string(body), "\n")},
 		})
-		if err != nil {
+		var uncommitted *tasklog.UncommittedError
+		if err != nil && !errors.As(err, &uncommitted) {
 			return err
 		}
-		_, err = fmt.Fprintln(c.out, id)
+		if _, werr := fmt.Fprintln(c.out, id); werr != nil {
+			return werr
+		}
 		return err
 	},
 }

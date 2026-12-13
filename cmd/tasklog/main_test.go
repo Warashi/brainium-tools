@@ -1,14 +1,18 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/Warashi/brainium-tools/internal/tasklog"
 )
 
 var now = time.Date(2026, 12, 13, 16, 0, 0, 0, time.FixedZone("JST", 9*3600))
@@ -18,8 +22,8 @@ func newRepo(t *testing.T) *context {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("git が PATH に無い")
 	}
-	n := 0
-	c := &context{root: t.TempDir(), now: func() time.Time { return now }, newID: func() string { n++; return fmt.Sprintf("id-%d", n) }}
+	var n atomic.Int64
+	c := &context{root: t.TempDir(), now: func() time.Time { return now }, newID: func() string { return fmt.Sprintf("id-%d", n.Add(1)) }}
 	for _, args := range [][]string{
 		{"init", "-q"},
 		{"config", "user.name", "t"},
@@ -86,6 +90,81 @@ func TestTwoClonesMergeTheirCapturesWithoutConflict(t *testing.T) {
 		if !strings.Contains(got, id) {
 			t.Fatalf("list lacks %s:\n%s", id, got)
 		}
+	}
+}
+
+func TestCaptureWaitsForAnotherGitHoldingTheIndex(t *testing.T) {
+	c := newRepo(t)
+	c.lockWait = 5 * time.Second
+	lock := filepath.Join(c.root, ".git", "index.lock")
+	if err := os.WriteFile(lock, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	go func() { time.Sleep(300 * time.Millisecond); os.Remove(lock) }()
+	call(t, c, "", "capture", "-title", "a")
+	if st, _ := c.git("status", "--porcelain"); st != "" {
+		t.Fatalf("uncommitted changes remain: %s", st)
+	}
+}
+
+func TestWritesCommitAlongsideAnotherGitCommittingNotes(t *testing.T) {
+	c := newRepo(t)
+	c.lockWait = 10 * time.Second
+	var wg sync.WaitGroup
+	wg.Go(func() {
+		for i := range 10 {
+			name := fmt.Sprintf("note%d.org", i)
+			os.WriteFile(filepath.Join(c.root, name), []byte("x\n"), 0o644)
+			for {
+				_, err := c.git("add", "--", name)
+				if err == nil {
+					break
+				}
+				time.Sleep(10 * time.Millisecond)
+			}
+			for {
+				_, err := c.git("commit", "-q", "-m", name, "--", name)
+				if err == nil {
+					break
+				}
+				time.Sleep(10 * time.Millisecond)
+			}
+		}
+	})
+	for range 10 {
+		wg.Go(func() { call(t, c, "", "capture", "-title", "a") })
+	}
+	wg.Wait()
+	if st, _ := c.git("status", "--porcelain"); st != "" {
+		t.Fatalf("uncommitted changes remain: %s", st)
+	}
+	if n, _ := c.git("rev-list", "--count", "HEAD"); n != "21" {
+		t.Fatalf("commits = %s, want init + 10 notes + 10 captures", n)
+	}
+}
+
+func TestCaptureStillPrintsTheIDWhenTheCommitFails(t *testing.T) {
+	c := newRepo(t)
+	lock := filepath.Join(c.root, ".git", "index.lock")
+	if err := os.WriteFile(lock, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var out strings.Builder
+	cc := *c
+	cc.in, cc.out = strings.NewReader(""), &out
+	err := execute(&cc, []string{"capture", "-title", "a"})
+	var uncommitted *tasklog.UncommittedError
+	if !errors.As(err, &uncommitted) || strings.TrimSpace(out.String()) != "id-1" {
+		t.Fatalf("err = %v, out = %q", err, out.String())
+	}
+	// 次の書き込みのコミットが、残った行も一緒に入れる
+	os.Remove(lock)
+	call(t, c, "", "set", "id-1", "state=TODO")
+	if st, _ := c.git("status", "--porcelain"); st != "" {
+		t.Fatalf("uncommitted changes remain: %s", st)
+	}
+	if got := call(t, c, "", "list"); got != "id-1\tinbox\tTODO\t\ta\t\n" {
+		t.Fatalf("list = %q", got)
 	}
 }
 

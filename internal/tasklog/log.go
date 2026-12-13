@@ -19,8 +19,8 @@ import (
 // 分けるのは、追記のたびにコミットされるファイルを小さく保つため。
 type Log struct {
 	Root string
-	// Commit があれば、書いたファイルのパスを渡してロックの中で呼ぶ。同
-	// じ作業ツリーの書き手の git 操作を直列にするため。
+	// Commit があれば、.gitattributes と追記したファイルのパスを渡して
+	// ロックの中で呼ぶ。同じ作業ツリーの書き手の git 操作を直列にするため。
 	Commit func(paths ...string) error
 }
 
@@ -52,13 +52,13 @@ func (l Log) Append(now time.Time, seen Clock, writes []Write) (string, error) {
 	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX); err != nil {
 		return "", err
 	}
-	var paths []string
+	// .gitattributes は毎回コミットに渡す。置いた回のコミットが失敗して
+	// も、次の書き込みで入るように。
 	attrs := filepath.Join(dir, ".gitattributes")
 	if _, err := os.Stat(attrs); errors.Is(err, fs.ErrNotExist) {
 		if err := os.WriteFile(attrs, []byte(Attributes), 0o644); err != nil {
 			return "", err
 		}
-		paths = append(paths, attrs)
 	}
 	year, week := now.UTC().ISOWeek()
 	path := filepath.Join(dir, fmt.Sprintf("%04d-W%02d.jsonl", year, week))
@@ -95,12 +95,25 @@ func (l Log) Append(now time.Time, seen Clock, writes []Write) (string, error) {
 		return "", err
 	}
 	if l.Commit != nil {
-		if err := l.Commit(append(paths, path)...); err != nil {
-			return "", err
+		if err := l.Commit(attrs, path); err != nil {
+			return path, &UncommittedError{Path: path, Err: err}
 		}
 	}
 	return path, nil
 }
+
+// UncommittedError は、行は追記できたがコミットに失敗したことを表す。行
+// はファイルに残り、次の書き込みのコミットに一緒に入る。
+type UncommittedError struct {
+	Path string
+	Err  error
+}
+
+func (e *UncommittedError) Error() string {
+	return fmt.Sprintf("%s に追記したがコミットできなかった。書き込みは済んでいるのでやり直さない(次の書き込みのコミットに入る): %v", e.Path, e.Err)
+}
+
+func (e *UncommittedError) Unwrap() error { return e.Err }
 
 // dropTornLine は path の末尾にある改行で終わらない行を切り落とす。そ
 // の行は落ちた書き手の書きかけで、続けて追記すると次の行と繋がって読め

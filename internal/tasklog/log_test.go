@@ -1,6 +1,7 @@
 package tasklog_test
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -30,7 +31,7 @@ func TestAppendWritesToTheWeekFile(t *testing.T) {
 	}
 }
 
-func TestAppendPlacesUnionMergeAttributesOnceAndCommitsThem(t *testing.T) {
+func TestAppendPlacesUnionMergeAttributesAndCommitsThem(t *testing.T) {
 	root := t.TempDir()
 	var commits [][]string
 	log := tasklog.Log{Root: root, Commit: func(paths ...string) error { commits = append(commits, paths); return nil }}
@@ -41,7 +42,7 @@ func TestAppendPlacesUnionMergeAttributesOnceAndCommitsThem(t *testing.T) {
 		t.Fatalf(".gitattributes = %q", b)
 	}
 	week := filepath.Join(root, "tasks", "events", "2026-W50.jsonl")
-	if want := [][]string{{attrs, week}, {week}}; !reflect.DeepEqual(commits, want) {
+	if want := [][]string{{attrs, week}, {attrs, week}}; !reflect.DeepEqual(commits, want) {
 		t.Fatalf("commits = %v, want %v", commits, want)
 	}
 }
@@ -109,6 +110,18 @@ func TestAppendDropsATornLineLeftByACrashedWriter(t *testing.T) {
 	events, err := log.ReadAll()
 	if err != nil || len(events) != 2 || events[1].Value != "DONE" {
 		t.Fatalf("events = %v, err = %v", events, err)
+	}
+}
+
+func TestAppendReportsALineWrittenButNotCommitted(t *testing.T) {
+	log := tasklog.Log{Root: t.TempDir(), Commit: func(...string) error { return errors.New("index.lock") }}
+	path, err := log.Append(dec, tasklog.Clock{}, []tasklog.Write{{Task: "a", Key: "state", Value: "TODO"}})
+	var u *tasklog.UncommittedError
+	if !errors.As(err, &u) || u.Path != path {
+		t.Fatalf("err = %v, path = %s", err, path)
+	}
+	if events, _ := log.ReadAll(); len(events) != 1 {
+		t.Fatalf("events = %v, want the line kept", events)
 	}
 }
 
