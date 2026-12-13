@@ -44,7 +44,11 @@ CLOCK: [2026-12-05 Sat 10:00]--[2026-12-05 Sat 11:00] =>  1:00
 ** TODO いつか
 `
 
-const archiveOrg = `
+const archiveOrg = `#+todo: TODO | DONE CANCELLED
+* CANCELLED 取りやめた task
+:PROPERTIES:
+:ARCHIVE_TIME: 2026-07-03 Fri 09:30
+:END:
 * DONE 古い task
 CLOSED: [2026-07-01 Wed 12:00]
 :PROPERTIES:
@@ -66,7 +70,10 @@ const inboxOrg = `:PROPERTIES:
 本文
 `
 
-var fallback = time.Date(2026, 1, 1, 0, 0, 0, 0, orgimport.JST)
+// firstSeen は時刻の無い task を git の履歴の代わりに固定の時刻で答える。
+func firstSeen(file, heading string) (time.Time, error) {
+	return time.Date(2026, 1, 1, 0, 0, 0, 0, orgimport.JST), nil
+}
 
 func newRoot(t *testing.T) string {
 	root := t.TempDir()
@@ -80,13 +87,13 @@ func newRoot(t *testing.T) string {
 }
 
 func TestEventsFoldBackToTheOrgState(t *testing.T) {
-	events, err := orgimport.Events(newRoot(t), fallback)
+	events, err := orgimport.Events(newRoot(t), firstSeen)
 	if err != nil {
 		t.Fatal(err)
 	}
 	tasks := tasklog.Fold(events)
-	if len(tasks) != 4 {
-		t.Fatalf("tasks = %d, want 4", len(tasks))
+	if len(tasks) != 5 {
+		t.Fatalf("tasks = %d, want 5", len(tasks))
 	}
 	got := tasks["t-article"].Fields
 	want := map[string]string{
@@ -110,7 +117,7 @@ func TestEventsFoldBackToTheOrgState(t *testing.T) {
 }
 
 func TestEventsKeepTheStateHistoryAtItsTimes(t *testing.T) {
-	events, _ := orgimport.Events(newRoot(t), fallback)
+	events, _ := orgimport.Events(newRoot(t), firstSeen)
 	var states []string
 	for _, e := range events {
 		if e.Task == "t-article" && e.Key == "state" {
@@ -123,16 +130,40 @@ func TestEventsKeepTheStateHistoryAtItsTimes(t *testing.T) {
 	}
 }
 
+func TestEventsAskWhenATaskHasNoTime(t *testing.T) {
+	var asked []string
+	_, err := orgimport.Events(newRoot(t), func(file, heading string) (time.Time, error) {
+		asked = append(asked, file+": "+heading)
+		return time.Time{}, nil
+	})
+	if err != nil || len(asked) != 1 || asked[0] != "tasks.org: ** TODO いつか" {
+		t.Fatalf("asked = %v, err = %v", asked, err)
+	}
+}
+
+func TestEventsTakeTheArchiveTimeWithoutBrackets(t *testing.T) {
+	events, _ := orgimport.Events(newRoot(t), firstSeen)
+	for _, e := range events {
+		if e.Key == "title" && e.Value == "取りやめた task" {
+			if got := time.UnixMilli(e.Wall).In(orgimport.JST).Format("2006-01-02 15:04"); got != "2026-07-03 09:30" {
+				t.Fatalf("time = %s, want the ARCHIVE_TIME", got)
+			}
+			return
+		}
+	}
+	t.Fatal("the cancelled task was not imported")
+}
+
 func TestEventsGiveStableIDsToHeadingsWithoutOne(t *testing.T) {
 	root := newRoot(t)
-	a, _ := orgimport.Events(root, fallback)
-	b, _ := orgimport.Events(root, fallback)
+	a, _ := orgimport.Events(root, firstSeen)
+	b, _ := orgimport.Events(root, firstSeen)
 	if !reflect.DeepEqual(a, b) {
 		t.Fatal("events differ between runs")
 	}
 	var archived *tasklog.Task
 	for id, task := range tasklog.Fold(a) {
-		if task.Fields["list"] == "archive" {
+		if task.Fields["list"] == "archive" && task.Fields["title"] == "古い task" {
 			if len(id) != 36 {
 				t.Errorf("id %q is not UUID shaped", id)
 			}

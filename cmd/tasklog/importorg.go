@@ -3,10 +3,13 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/Warashi/brainium-tools/internal/orgimport"
@@ -16,6 +19,20 @@ import (
 func init() {
 	commands["import-org"] = importOrgCommand
 	order = append(order, "import-org")
+}
+
+// firstSeen は heading の行を file に足したコミットの時刻を返す。
+func (c *context) firstSeen(file, heading string) (time.Time, error) {
+	out, err := c.git("log", "--reverse", "--format=%at", "-S", heading, "--", file)
+	if err != nil {
+		return time.Time{}, err
+	}
+	first, _, _ := strings.Cut(out, "\n")
+	if first == "" {
+		return time.Time{}, errors.New("git の履歴にも無い")
+	}
+	sec, err := strconv.ParseInt(first, 10, 64)
+	return time.Unix(sec, 0), err
 }
 
 // importOrgCommand は移行で 1 回だけ使う。移行が済めば orgimport と一緒
@@ -30,7 +47,7 @@ var importOrgCommand = command{
 		if _, err := os.Stat(dir); err == nil {
 			return fmt.Errorf("%s が既にある。移行は 1 つの clone で 1 回だけ行う", dir)
 		}
-		events, err := orgimport.Events(c.root, c.now())
+		events, err := orgimport.Events(c.root, c.firstSeen)
 		if err != nil {
 			return err
 		}

@@ -40,16 +40,20 @@ var sources = []source{
 // いので正規表現で読む。移行の後に捨てるパッケージのために解析器を広げ
 // ない。
 var (
-	timestampRe = regexp.MustCompile(`[\[<](\d{4}-\d{2}-\d{2}) [^\]> ]+(?: (\d{1,2}:\d{2}))?[^\]>]*[\]>]`)
+	// ARCHIVE_TIME は括弧の無いタイムスタンプなので、括弧を問わない
+	timestampRe = regexp.MustCompile(`(\d{4}-\d{2}-\d{2}) [^\]> ]+(?: (\d{1,2}:\d{2}))?`)
 	stateRe     = regexp.MustCompile(`^\s*- State "([^"]+)"\s+from(?: "[^"]*")?\s+(\[[^\]]+\])`)
 	scheduledRe = regexp.MustCompile(`SCHEDULED: (<[^>]+>)`)
 	closedRe    = regexp.MustCompile(`CLOSED: (\[[^\]]+\])`)
 	priorityRe  = regexp.MustCompile(`^\[#([A-Z0-9]+)\] ?`)
 )
 
-// Events は root の org ファイルの task をイベントにして返す。fallback
-// は時刻を 1 つも持たない task に使う時刻。
-func Events(root string, fallback time.Time) ([]tasklog.Event, error) {
+// FirstSeen は、時刻を 1 つも持たない task の見出しの行が file に初め
+// て現れた時刻を返す。
+type FirstSeen func(file, heading string) (time.Time, error)
+
+// Events は root の org ファイルの task をイベントにして返す。
+func Events(root string, firstSeen FirstSeen) ([]tasklog.Event, error) {
 	var events []tasklog.Event
 	for _, s := range sources {
 		entries, err := orgedit.ListAll(root, []string{s.file})
@@ -66,7 +70,11 @@ func Events(root string, fallback time.Time) ([]tasklog.Event, error) {
 				list = e.Outline
 			}
 			n++
-			events = append(events, entry(s.file, e, list, n, fallback)...)
+			es, err := entry(s.file, e, list, n, firstSeen)
+			if err != nil {
+				return nil, err
+			}
+			events = append(events, es...)
 		}
 	}
 	return events, nil
@@ -90,7 +98,7 @@ func ID(file string, e orgedit.ListEntry) string {
 	return fmt.Sprintf("%x-%x-%x-%x-%x", h[0:4], h[4:6], h[6:8], h[8:10], h[10:16])
 }
 
-func entry(file string, e orgedit.ListEntry, list string, order int, fallback time.Time) []tasklog.Event {
+func entry(file string, e orgedit.ListEntry, list string, order int, firstSeen FirstSeen) ([]tasklog.Event, error) {
 	id := ID(file, e)
 	doc := org.Parse(e.Text)
 	h := doc.Children[0]
@@ -152,10 +160,15 @@ func entry(file string, e orgedit.ListEntry, list string, order int, fallback ti
 			times = append(times, at)
 		}
 	}
-	first, last := fallback, fallback
-	if len(times) > 0 {
-		first, last = slices.MinFunc(times, time.Time.Compare), slices.MaxFunc(times, time.Time.Compare)
+	if len(times) == 0 {
+		heading, _, _ := strings.Cut(e.Text, "\n")
+		at, err := firstSeen(file, heading)
+		if err != nil {
+			return nil, fmt.Errorf("%s の「%s」の時刻が決まらない: %w", file, heading, err)
+		}
+		times = append(times, at)
 	}
+	first, last := slices.MinFunc(times, time.Time.Compare), slices.MaxFunc(times, time.Time.Compare)
 
 	title := e.Title
 	priority := ""
@@ -203,7 +216,7 @@ func entry(file string, e orgedit.ListEntry, list string, order int, fallback ti
 	// 今の TODO キーワードは LOGBOOK のどの記録よりも後に置き、畳んだ結果
 	// を org の今の状態に揃える
 	add(last, "state", e.Todo)
-	return events
+	return events, nil
 }
 
 // parseTime は org のタイムスタンプを JST で読む。
