@@ -42,6 +42,35 @@ func TestMovePlacesAtTheEndOrBesideATask(t *testing.T) {
 	}
 }
 
+func TestMoveAndSetRejectUnknownLists(t *testing.T) {
+	c := newRepo(t)
+	a := strings.TrimSpace(call(t, c, "", "capture", "-title", "a"))
+	for _, args := range [][]string{{"move", a, "Nxet"}, {"set", a, "list=Nxet"}} {
+		cc := *c
+		cc.in, cc.out = strings.NewReader(""), &strings.Builder{}
+		if err := execute(&cc, args); err == nil {
+			t.Errorf("%v accepted", args)
+		}
+	}
+	call(t, c, "", "move", a, "discarded")
+}
+
+func TestJournalLeavesAnotherSessionsDraftAlone(t *testing.T) {
+	c := newRepo(t)
+	a := strings.TrimSpace(call(t, c, "", "capture", "-title", "a"))
+	note := filepath.Join(c.root, "journal", "2026", "2026-12-13.org")
+	os.MkdirAll(filepath.Dir(note), 0o755)
+	os.WriteFile(note, []byte("書きかけ\n"), 0o644)
+	cc := *c
+	cc.in, cc.out = strings.NewReader(""), &strings.Builder{}
+	if err := execute(&cc, []string{"journal", a}); err == nil {
+		t.Fatal("journal wrote over an uncommitted daily note")
+	}
+	if b, _ := os.ReadFile(note); string(b) != "書きかけ\n" {
+		t.Fatalf("daily note = %q", b)
+	}
+}
+
 func TestWorkMarksTheTask(t *testing.T) {
 	c := newRepo(t)
 	a := strings.TrimSpace(call(t, c, "", "capture", "-title", "a"))

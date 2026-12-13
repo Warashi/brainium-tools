@@ -58,7 +58,7 @@ var todoCommand = command{
 }
 
 var moveCommand = command{
-	usage: "move ID LIST [-before ID | -after ID]  task を LIST(Next・Waiting・Someday・inbox・archive)の末尾か、指した task の前後に移してコミットする",
+	usage: "move ID LIST [-before ID | -after ID]  task を LIST(Next・Waiting・Someday・inbox・archive・discarded)の末尾か、指した task の前後に移してコミットする。discarded は notes へ書き写したか捨てた capture",
 	run: func(c *context, args []string) error {
 		if len(args) != 2 && len(args) != 4 {
 			return errUsage
@@ -68,6 +68,9 @@ var moveCommand = command{
 			return err
 		}
 		list := args[1]
+		if !slices.Contains(tasklog.Lists, list) {
+			return fmt.Errorf("list %q は無い。%s のどれか", list, strings.Join(tasklog.Lists, "・"))
+		}
 		var others []*tasklog.Task
 		for _, o := range taskpick.In(v.Tasks, list) {
 			if o.ID != t.ID {
@@ -145,6 +148,17 @@ var journalCommand = command{
 		captured := t.Fields["prop:CAPTURED"]
 		if captured == "" {
 			return errors.New("prop:CAPTURED が無い")
+		}
+		// 他のセッションの書きかけのデイリーノートを自分のコミットに混ぜない
+		note, err := orgedit.JournalPath(captured)
+		if err != nil {
+			return err
+		}
+		if st, err := c.git("status", "--porcelain", "--", note); err != nil || st != "" {
+			if err == nil {
+				err = fmt.Errorf("%s にまだコミットされていない変更がある。他のセッションのコミットを待ってから呼び直す", note)
+			}
+			return err
 		}
 		env := orgedit.DefaultEnv()
 		env.Now, env.NewID = c.now(), c.newID

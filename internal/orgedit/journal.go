@@ -87,6 +87,16 @@ func JournalText(root string, env Env, text, captured string) ([]string, error) 
 	})
 }
 
+// JournalPath は captured(:CAPTURED: の値)の日付のデイリーノートの、
+// リポジトリルートからのパスを返す。
+func JournalPath(captured string) (string, error) {
+	date, err := capturedTime(captured)
+	if err != nil {
+		return "", err
+	}
+	return journalPath(date), nil
+}
+
 func journalPath(date time.Time) string {
 	return path.Join("journal", date.Format("2006"), date.Format("2006-01-02")+".org")
 }
