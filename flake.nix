@@ -26,6 +26,7 @@
         "notesearch-eval"
         "orgedit"
         "orgtask"
+        "tasklog"
       ];
     in
     {
