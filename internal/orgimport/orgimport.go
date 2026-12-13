@@ -1,0 +1,219 @@
+// Package orgimport は brainium の tasks.org・inbox.org・
+// tasks.org_archive の task を tasklog のイベントに写す。移行で 1 回だ
+// け使い、移行が済めば orgedit の task 用の機能と一緒に捨てる。
+package orgimport
+
+import (
+	"crypto/sha1"
+	"fmt"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/Warashi/brainium-tools/internal/org"
+	"github.com/Warashi/brainium-tools/internal/orgedit"
+	"github.com/Warashi/brainium-tools/internal/tasklog"
+)
+
+// Replica は移したイベントの replica 名。clone には付けない。
+const Replica = "org-import"
+
+// JST は org のタイムスタンプを読むタイムゾーン。
+var JST = time.FixedZone("JST", 9*3600)
+
+// source は読むファイルと、task とみなす見出しの深さと、置く list。
+type source struct {
+	file  string
+	level int
+	// list が空なら、祖先の見出し(Next・Waiting・Someday)を list にする。
+	list string
+}
+
+var sources = []source{
+	{"tasks.org", 2, ""},
+	{"inbox.org", 1, "inbox"},
+	{"tasks.org_archive", 1, "archive"},
+}
+
+// 計画行・LOGBOOK・タイムスタンプの値は internal/org の解析器が読まな
+// いので正規表現で読む。移行の後に捨てるパッケージのために解析器を広げ
+// ない。
+var (
+	timestampRe = regexp.MustCompile(`[\[<](\d{4}-\d{2}-\d{2}) [^\]> ]+(?: (\d{1,2}:\d{2}))?[^\]>]*[\]>]`)
+	stateRe     = regexp.MustCompile(`^\s*- State "([^"]+)"\s+from(?: "[^"]*")?\s+(\[[^\]]+\])`)
+	scheduledRe = regexp.MustCompile(`SCHEDULED: (<[^>]+>)`)
+	closedRe    = regexp.MustCompile(`CLOSED: (\[[^\]]+\])`)
+	priorityRe  = regexp.MustCompile(`^\[#([A-Z0-9]+)\] ?`)
+)
+
+// Events は root の org ファイルの task をイベントにして返す。fallback
+// は時刻を 1 つも持たない task に使う時刻。
+func Events(root string, fallback time.Time) ([]tasklog.Event, error) {
+	var events []tasklog.Event
+	for _, s := range sources {
+		entries, err := orgedit.ListAll(root, []string{s.file})
+		if err != nil {
+			return nil, err
+		}
+		n := 0
+		for _, e := range entries {
+			if e.Level != s.level {
+				continue
+			}
+			list := s.list
+			if list == "" {
+				list = e.Outline
+			}
+			n++
+			events = append(events, entry(s.file, e, list, n, fallback)...)
+		}
+	}
+	return events, nil
+}
+
+// ID は見出しの :ID: を返す。無ければ、ファイル・見出し・CLOSED・
+// ARCHIVE_TIME から決まる UUID v5 の形の値を返す。移し直しても同じ ID
+// になる。
+func ID(file string, e orgedit.ListEntry) string {
+	if e.ID != "" {
+		return e.ID
+	}
+	heading, _, _ := strings.Cut(e.Text, "\n")
+	closed := ""
+	if m := closedRe.FindStringSubmatch(e.Text); m != nil {
+		closed = m[1]
+	}
+	h := sha1.Sum([]byte(strings.Join([]string{Replica, file, heading, closed, e.Props["ARCHIVE_TIME"]}, "\x00")))
+	h[6] = h[6]&0x0f | 0x50
+	h[8] = h[8]&0x3f | 0x80
+	return fmt.Sprintf("%x-%x-%x-%x-%x", h[0:4], h[4:6], h[6:8], h[8:10], h[10:16])
+}
+
+func entry(file string, e orgedit.ListEntry, list string, order int, fallback time.Time) []tasklog.Event {
+	id := ID(file, e)
+	doc := org.Parse(e.Text)
+	h := doc.Children[0]
+	for _, c := range doc.Children {
+		if c.Type == org.TypeHeadline {
+			h = c
+			break
+		}
+	}
+	var planning, logbook string
+	bodyBegin := h.End
+	if len(h.Children) > 0 {
+		bodyBegin = h.Children[0].Begin
+		if h.Children[0].Type == org.TypeSection {
+			bodyBegin = h.Children[0].End
+			for _, c := range h.Children[0].Children {
+				text := e.Text[c.Begin:c.End]
+				switch {
+				case c.Type == org.TypePlanning:
+					planning = text
+				case c.Type == org.TypePropertyDrawer:
+				case c.Type == org.TypeDrawer && strings.HasPrefix(strings.TrimSpace(text), ":LOGBOOK:"):
+					logbook = strings.TrimRight(text, "\n")
+				default:
+					bodyBegin = min(bodyBegin, c.Begin)
+				}
+			}
+		}
+	}
+	body := strings.Trim(e.Text[bodyBegin:h.End], "\n")
+
+	type stamped struct {
+		at         time.Time
+		key, value string
+	}
+	var states []stamped
+	for _, line := range strings.Split(logbook, "\n") {
+		if m := stateRe.FindStringSubmatch(line); m != nil {
+			if at, ok := parseTime(m[2]); ok {
+				states = append(states, stamped{at, "state", m[1]})
+			}
+		}
+	}
+	slices.SortStableFunc(states, func(a, b stamped) int { return a.at.Compare(b.at) })
+
+	var times []time.Time
+	for _, s := range states {
+		times = append(times, s.at)
+	}
+	closed := ""
+	if m := closedRe.FindStringSubmatch(planning); m != nil {
+		closed = m[1]
+		if at, ok := parseTime(closed); ok {
+			times = append(times, at)
+		}
+	}
+	for _, k := range []string{"CAPTURED", "ARCHIVE_TIME"} {
+		if at, ok := parseTime(e.Props[k]); ok {
+			times = append(times, at)
+		}
+	}
+	first, last := fallback, fallback
+	if len(times) > 0 {
+		first, last = slices.MinFunc(times, time.Time.Compare), slices.MaxFunc(times, time.Time.Compare)
+	}
+
+	title := e.Title
+	priority := ""
+	if m := priorityRe.FindStringSubmatch(title); m != nil {
+		priority, title = m[1], title[len(m[0]):]
+	}
+	count := 0
+	var events []tasklog.Event
+	add := func(at time.Time, key, value string) {
+		if value == "" {
+			return
+		}
+		events = append(events, tasklog.Event{Task: id, Key: key, Value: value, Clock: tasklog.Clock{Wall: at.UnixMilli(), Count: count, Replica: Replica}})
+		count++
+	}
+	add(first, "list", list)
+	add(first, "title", title)
+	add(first, "priority", priority)
+	add(first, "order", fmt.Sprintf("%05d", order))
+	for _, tag := range strings.Split(strings.Trim(e.Tags, ":"), ":") {
+		add(first, "tag:"+tag, "t")
+	}
+	for _, k := range slices.Sorted(func(yield func(string) bool) {
+		for k := range e.Props {
+			if k != "ID" && !yield(k) {
+				return
+			}
+		}
+	}) {
+		add(first, "prop:"+k, e.Props[k])
+	}
+	if m := scheduledRe.FindStringSubmatch(planning); m != nil {
+		add(first, "scheduled", m[1])
+	}
+	add(first, "logbook", logbook)
+	add(first, "body", body)
+	for _, s := range states {
+		add(s.at, s.key, s.value)
+	}
+	if at, ok := parseTime(closed); ok {
+		add(at, "closed", closed)
+	}
+	// 今の TODO キーワードは LOGBOOK のどの記録よりも後に置き、畳んだ結果
+	// を org の今の状態に揃える
+	add(last, "state", e.Todo)
+	return events
+}
+
+// parseTime は org のタイムスタンプを JST で読む。
+func parseTime(s string) (time.Time, bool) {
+	m := timestampRe.FindStringSubmatch(s)
+	if m == nil {
+		return time.Time{}, false
+	}
+	layout, value := "2006-01-02", m[1]
+	if m[2] != "" {
+		layout, value = "2006-01-02 15:04", m[1]+" "+m[2]
+	}
+	t, err := time.ParseInLocation(layout, value, JST)
+	return t, err == nil
+}
