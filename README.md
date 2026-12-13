@@ -19,6 +19,9 @@ org-mode で書いた個人の知識リポジトリ(brainium 形式)を扱う Go
 - `orgtask` — first-step が次に一手を切り出す task を `tasks.org` から選
   び、`:CURRENT_STEP:` などの書き込みと完了の capture とコミットまでを
   決定的に行う
+- `tasklog` — task と inbox を `tasks/events/` のイベントログで読み書き
+  する。`orgedit` の task 用の操作と `orgtask` を置き換える
+- `taskweb` — task と inbox の一覧を読み取り専用の Web ページで出す
 
 汎用化はしていない。下の構成と規約に揃えたリポジトリで使う前提で、
 ディレクトリ名や検査内容は設定で変えられない。
@@ -139,6 +142,37 @@ task を出すときは `lines:` に `tasks.org` の行範囲を添える。時�
 書くサブコマンドは、書いたファイルだけを定型のメッセージでコミットする。
 書く前に、書くファイルにまだコミットされていない変更があれば、何も書か
 ずに終了コード 3 で止まる。
+
+## tasklog
+
+task と inbox を、全 clone が共有する週ごとの追記ログ
+`tasks/events/<ISO 年>-W<週>.jsonl` に 1 行 1 イベントで積む。イベントは
+task の 1 つのキー(`title`・`state`・`priority`・`scheduled`・
+`closed`・`body`・`list`・`order`・`tag:<名前>`・`prop:<名前>`)に値
+を書く操作で、キーごとに時計の後のものが勝つ(時計が同じなら値の大き
+い方)。どの順に畳んでも同じ状態になるので、clone 間は同じディレクトリ
+の `.gitattributes` の `merge=union` で、merge・cherry-pick・rebase と
+も手作業なしに合流する。
+
+```console
+$ tasklog capture -title <見出し> < 本文      # inbox に足し、ID を出す
+$ tasklog list [LIST...]                     # Next・Waiting・Someday・inbox・archive
+$ tasklog show <ID>
+$ tasklog set <ID> KEY=VALUE...              # 空なら消す、- なら標準入力
+$ tasklog todo <ID> DONE                     # closed と repeater も扱う
+$ tasklog move <ID> <LIST> [-before|-after <ID>]
+$ tasklog work <ID>                          # prop:WORKING に今の時刻
+$ tasklog journal <ID>                       # inbox の entry をデイリーノートへ
+$ tasklog next | current | step <ID> '<一手>' | drop-step | done | claude
+```
+
+`next` 以下は `orgtask` と同じ規則で選ぶ(`DEADLINE` は扱わない)。並びは
+`order` を数で比べ、同じなら ID の順。渡した一手は全体で 1 つの値で、
+task ごとには持たない。書き込みは同じ作業ツリーの書き手を flock で直列
+にし、専用の一時 index でコミットを作って HEAD を比較つきで進める。
+コミットに失敗したら終了コード 3 で、書いた行は次の書き込みのコミット
+に入る。読み出しは clone ごとのキャッシュ(`.git/tasklog/`)から、追記
+された分だけを畳む。
 
 ## 開発
 
