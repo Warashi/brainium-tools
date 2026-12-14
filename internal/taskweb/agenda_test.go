@@ -72,6 +72,16 @@ func TestAgendaListsOverdueAndTheNextSevenDays(t *testing.T) {
 	}
 }
 
+func TestAgendaOrdersOverdueByDateBeforeTime(t *testing.T) {
+	a := buildAgenda(fold(map[string][]string{
+		"timed": {"state", "TODO", "list", "Next", "scheduled", "<2026-12-12 Sat 10:00>"},
+		"older": {"state", "TODO", "list", "Next", "scheduled", "<2026-12-10 Thu>"},
+	}), monday)
+	if got, want := entries(a.Overdue), []string{"older 予定から 4 日", "timed 10:00 予定から 2 日"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("期限切れ = %q, want %q", got, want)
+	}
+}
+
 func TestAgendaPageLinksTasksAndIsLinkedFromTheIndex(t *testing.T) {
 	l := tasklog.Log{Root: t.TempDir()}
 	if _, err := l.Append(monday, tasklog.Clock{}, []tasklog.Write{

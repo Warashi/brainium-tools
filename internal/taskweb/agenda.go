@@ -112,9 +112,12 @@ func newItem(t *tasklog.Task, ts org.Timestamp) agendaItem {
 	return item
 }
 
-// compareItems は時刻のあるものを時刻の順に先に、残りを日付・優先度・ID
-// の順に並べる。
+// compareItems は日付の順に並べ、同じ日付では時刻のあるものを時刻の順に
+// 先に、残りを優先度・ID の順に並べる。
 func compareItems(a, b agendaItem) int {
+	if c := strings.Compare(a.date, b.date); c != 0 {
+		return c
+	}
 	switch {
 	case a.Time != "" && b.Time == "":
 		return -1
@@ -123,7 +126,6 @@ func compareItems(a, b agendaItem) int {
 	}
 	return cmp.Or(
 		strings.Compare(a.Time, b.Time),
-		strings.Compare(a.date, b.date),
 		strings.Compare(cmp.Or(a.Priority, "B"), cmp.Or(b.Priority, "B")),
 		strings.Compare(a.ID, b.ID),
 	)
