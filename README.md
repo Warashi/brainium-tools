@@ -22,7 +22,9 @@ org-mode で書いた個人の知識リポジトリ(brainium 形式)を扱う Go
 - `tasklog` — task と inbox を `tasks/events/` のイベントログで読み書き
   する。`orgedit` の task 用の操作と `orgtask` を置き換える
 - `taskweb` — task と inbox の一覧と、期限切れと今日から 7 日の
-  SCHEDULED・DEADLINE(`/agenda`)を読み取り専用の Web ページで出す
+  SCHEDULED・DEADLINE(`/agenda`)を読み取り専用の Web ページで出す。
+  task の本文と org ファイル(`/file/`)は HTML に組み、`[[id:...]]` を
+  task か org ファイルのページへのリンクにする
 - `taskweb-tailnet` — `taskweb` のページを、自前の Tailscale ノードとし
   て tailnet の中だけに HTTPS で出す。tailscale.com に依存するので別
   module(`cmd/taskweb-tailnet`)の別パッケージにしてある
