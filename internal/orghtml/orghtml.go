@@ -142,36 +142,62 @@ func (r *renderer) lineEnd(pos int) int {
 func (r *renderer) inline(begin, end int, objects []*org.Node) {
 	end = begin + len(strings.TrimRight(r.src[begin:end], " \t\n"))
 	pos := begin
+	prev, _ := utf8.DecodeLastRuneInString(r.src[:begin])
 	for _, o := range objects {
 		if o.Begin < pos || o.Begin >= end {
 			continue
 		}
-		r.text(pos, o.Begin)
+		b, e := r.shown(o)
+		next, _ := utf8.DecodeRuneInString(r.src[b:])
+		r.text(pos, o.Begin, prev, next)
 		r.object(o)
+		prev, _ = utf8.DecodeLastRuneInString(r.src[:e])
 		// object の後ろの空白は object の範囲に含まれるので、地の文とし
 		// て出し直す
 		pos = o.End - o.PostBlank
 	}
 	if pos < end {
-		r.text(pos, end)
+		next, _ := utf8.DecodeRuneInString(r.src[end:])
+		r.text(pos, end, prev, next)
 	}
+}
+
+// shown は object のうち画面に出る文字の範囲を返す。link は説明文か行
+// き先、コード表記は印の内側。
+func (r *renderer) shown(o *org.Node) (int, int) {
+	end := o.End - o.PostBlank
+	switch {
+	case o.ContentsBegin >= 0:
+		return o.ContentsBegin, o.ContentsEnd
+	case o.Type == org.TypeLink && strings.HasPrefix(r.src[o.Begin:end], "[["):
+		return o.Begin + 2, end - 2
+	case o.Type == org.TypeCode || o.Type == org.TypeVerbatim:
+		return o.Begin + 1, end - 1
+	}
+	return o.Begin, end
 }
 
 // lineBreakRe は fill で折り返した行の境目と、次の行の字下げ。
 var lineBreakRe = regexp.MustCompile(`[ \t]*\n[ \t]*`)
 
-// text は地の文を escape して出す。行の境目は、前後がどちらも全角なら
-// 詰め、それ以外は空白にする。Emacs の fill は空白の位置か全角の文字の
-// 境目で折り返し、空白の位置で折り返すと空白を消すため。
-func (r *renderer) text(begin, end int) {
+// text は地の文を escape して出す。行の境目は、前後に画面に出る文字が
+// どちらも全角なら詰め、それ以外は空白にする。Emacs の fill は空白の位置
+// か全角の文字の境目で折り返し、空白の位置で折り返すと空白を消すため。
+// prev と next は範囲の直前と直後に画面に出る文字。
+func (r *renderer) text(begin, end int, prev, next rune) {
 	s := r.src[begin:end]
 	var b strings.Builder
 	last := 0
 	for _, m := range lineBreakRe.FindAllStringIndex(s, -1) {
 		b.WriteString(s[last:m[0]])
-		prev, _ := utf8.DecodeLastRuneInString(r.src[:begin+m[0]])
-		next, _ := utf8.DecodeRuneInString(r.src[begin+m[1]:])
-		if textwidth.Rune(prev) != 2 || textwidth.Rune(next) != 2 {
+		before, after := prev, next
+		if m[0] > 0 {
+			before, _ = utf8.DecodeLastRuneInString(s[:m[0]])
+		}
+		if m[1] < len(s) {
+			after, _ = utf8.DecodeRuneInString(s[m[1]:])
+		}
+		if textwidth.Rune(before) != 2 || textwidth.Rune(after) != 2 {
 			b.WriteString(" ")
 		}
 		last = m[1]
@@ -190,7 +216,7 @@ func (r *renderer) object(o *org.Node) {
 	case org.TypeCode, org.TypeVerbatim:
 		r.b.WriteString("<code>" + html.EscapeString(raw[1:len(raw)-1]) + "</code>")
 	case org.TypeLink:
-		r.link(o, raw)
+		r.link(o)
 	default:
 		r.b.WriteString(html.EscapeString(raw))
 	}
@@ -198,7 +224,7 @@ func (r *renderer) object(o *org.Node) {
 
 // link は解決できた id と http・https の link だけを a にする。説明が無
 // い括弧の link は、Emacs の表示と同じく行き先を出す。
-func (r *renderer) link(o *org.Node, raw string) {
+func (r *renderer) link(o *org.Node) {
 	var href string
 	var ok bool
 	switch strings.ToLower(o.LinkType) {
@@ -210,14 +236,8 @@ func (r *renderer) link(o *org.Node, raw string) {
 	if ok {
 		fmt.Fprintf(&r.b, `<a href="%s">`, html.EscapeString(href))
 	}
-	switch {
-	case o.ContentsBegin >= 0:
-		r.inline(o.ContentsBegin, o.ContentsEnd, o.Children)
-	case strings.HasPrefix(raw, "[["):
-		r.text(o.Begin+2, o.Begin+len(raw)-2)
-	default:
-		r.text(o.Begin, o.Begin+len(raw))
-	}
+	b, e := r.shown(o)
+	r.inline(b, e, o.Children)
 	if ok {
 		r.b.WriteString("</a>")
 	}

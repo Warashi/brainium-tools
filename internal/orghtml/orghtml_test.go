@@ -20,6 +20,11 @@ func TestRender(t *testing.T) {
 			want:   "<p>日本語の文章です。 foo bar と続く</p>\n",
 		},
 		{
+			name:   "link の前後の改行は説明文の文字で詰めるかを決める",
+			source: "根拠は\n[[id:known][作業ファイル]]\nにある。[[id:known][a]]\nは\n",
+			want:   "<p>根拠は<a href=\"/task/known\">作業ファイル</a>にある。<a href=\"/task/known\">a</a> は</p>\n",
+		},
+		{
 			name:   "空行で段落を分ける",
 			source: "一つ目\n\n二つ目\n",
 			want:   "<p>一つ目</p>\n<p>二つ目</p>\n",
