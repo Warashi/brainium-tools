@@ -312,7 +312,7 @@ func parseOrg(p string, data []byte) orgFile {
 	root := org.Parse(src)
 	f := orgFile{path: p, src: src, root: root, lines: lines, layout: lineLayout(src, root, lines), title: org.FileTitle(root)}
 	if drawer := org.FileProperties(root); drawer != nil {
-		f.fileID = propertyID(drawer)
+		f.fileID = org.PropertyID(drawer)
 	}
 	f.ids = collectIDs(root, nil)
 	for _, l := range org.Links(root) {
@@ -328,7 +328,7 @@ func parseOrg(p string, data []byte) orgFile {
 // :ID: だけを拾う。
 func collectIDs(n *org.Node, ids []string) []string {
 	if n.Type == org.TypePropertyDrawer {
-		if id := propertyID(n); id != "" {
+		if id := org.PropertyID(n); id != "" {
 			ids = append(ids, id)
 		}
 		return ids
@@ -337,18 +337,6 @@ func collectIDs(n *org.Node, ids []string) []string {
 		ids = collectIDs(c, ids)
 	}
 	return ids
-}
-
-// propertyID は PROPERTIES ドロワーの :ID: の値を返す。無ければ空文字
-// 列。複数あれば org-entry-get と org-mem と同じく後ろの値を取る。
-func propertyID(drawer *org.Node) string {
-	var id string
-	for _, n := range drawer.Children {
-		if strings.EqualFold(n.Key, "ID") {
-			id = n.Value
-		}
-	}
-	return id
 }
 
 func checkPlacement(f orgFile) []Problem {

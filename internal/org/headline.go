@@ -20,6 +20,18 @@ func HeadlineProperties(headline *Node) *Node {
 	return nil
 }
 
+// PropertyID は PROPERTIES ドロワーの :ID: の値を返す。無ければ空文字
+// 列。複数あれば org-entry-get と org-mem と同じく後ろの値を取る。
+func PropertyID(drawer *Node) string {
+	var id string
+	for _, n := range drawer.Children {
+		if strings.EqualFold(n.Key, "ID") {
+			id = n.Value
+		}
+	}
+	return id
+}
+
 var (
 	// priorityRe は org-priority-regexp。org は見出しの TODO キーワードの
 	// 後から looking-at で探すが、先頭の .*? のために行のどこにあっても

@@ -63,7 +63,7 @@ func (r *renderer) headline(n *org.Node) {
 	tag := fmt.Sprintf("h%d", min(n.Level+1, 6))
 	r.b.WriteString("<" + tag)
 	if p := org.HeadlineProperties(n); p != nil {
-		if id := propertyID(p); id != "" {
+		if id := org.PropertyID(p); id != "" {
 			fmt.Fprintf(&r.b, ` id="%s"`, html.EscapeString(id))
 		}
 	}
@@ -72,18 +72,6 @@ func (r *renderer) headline(n *org.Node) {
 	r.inline(r.lineEnd(n.Begin)-len(strings.TrimLeft(line, " \t")), r.lineEnd(n.Begin), n.Secondary)
 	r.b.WriteString("</" + tag + ">\n")
 	r.elements(n.Children)
-}
-
-// propertyID は PROPERTIES ドロワーの :ID: の値を返す。複数あれば
-// org-entry-get と同じく後ろの値を取る。
-func propertyID(drawer *org.Node) string {
-	var id string
-	for _, n := range drawer.Children {
-		if strings.EqualFold(n.Key, "ID") {
-			id = n.Value
-		}
-	}
-	return id
 }
 
 // list は item の箇条書きの記号の後から中身の前まで(checkbox や説明
