@@ -1,4 +1,4 @@
-// Package taskweb は brainium の task と inbox を読み取り専用の HTML で出す。
+// Package taskweb は brainium の task と inbox と予定を読み取り専用の HTML で出す。
 // リクエストごとにイベントログを読み直し、何も書かない。
 package taskweb
 
@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/Warashi/brainium-tools/internal/tasklog"
 	"github.com/Warashi/brainium-tools/internal/taskorg"
@@ -34,8 +35,12 @@ type detail struct {
 	Body      string
 }
 
-// Handler は l の task の一覧と 1 件ずつのページを出す。
+// Handler は l の task の一覧と 1 件ずつのページと、予定のページを出す。
 func Handler(l tasklog.Log) http.Handler {
+	return handler(l, time.Now)
+}
+
+func handler(l tasklog.Log, now func() time.Time) http.Handler {
 	mux := http.NewServeMux()
 	load := func(w http.ResponseWriter) map[string]*tasklog.Task {
 		events, err := l.ReadAll()
@@ -61,6 +66,7 @@ func Handler(l tasklog.Log) http.Handler {
 		}
 		render(w, indexPage, sections)
 	})
+	mux.HandleFunc("GET /agenda", agendaHandler(load, now))
 	mux.HandleFunc("GET /task/{id}", func(w http.ResponseWriter, r *http.Request) {
 		tasks := load(w)
 		if tasks == nil {
@@ -95,9 +101,10 @@ const head = `<!doctype html><html lang="ja"><head><meta charset="utf-8">
 <title>brainium tasks</title>
 <style>body{font-family:sans-serif;max-width:48rem;margin:auto;padding:0 1rem}
 li{margin:.3rem 0}.state{font-weight:bold}.tag{color:#666;font-size:.85em}
-pre{white-space:pre-wrap}</style></head><body>`
+pre{white-space:pre-wrap}.note{color:#a50}</style></head><body>`
 
 var indexPage = template.Must(template.New("index").Parse(head + `
+<p><a href="/agenda">予定</a></p>
 {{range .}}<h2>{{.List}} ({{len .Rows}})</h2><ul>
 {{range .Rows}}<li>{{if .State}}<span class="state">{{.State}}</span> {{end}}{{if .Priority}}[#{{.Priority}}] {{end}}<a href="/task/{{.ID}}">{{.Title}}</a>{{range .Tags}} <span class="tag">:{{.}}:</span>{{end}}</li>
 {{end}}</ul>{{end}}</body></html>`))
