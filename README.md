@@ -169,7 +169,7 @@ $ tasklog journal <ID>                       # inbox の entry をデイリー�
 $ tasklog next | current | step <ID> '<一手>' | drop-step | done | claude
 ```
 
-`next` 以下は `orgtask` と同じ規則で選ぶ(`DEADLINE` は扱わない)。並びは
+`next` 以下は `orgtask` と同じ規則で選ぶ。並びは
 `order` を数で比べ、同じなら ID の順。渡した一手は全体で 1 つの値で、
 task ごとには持たない。書き込みは同じ作業ツリーの書き手を flock で直列
 にし、専用の一時 index でコミットを作って HEAD を比較つきで進める。

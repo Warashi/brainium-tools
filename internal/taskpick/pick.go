@@ -147,7 +147,7 @@ func compare(a, b *tasklog.Task) int {
 	if c := strings.Compare(priority(a), priority(b)); c != 0 {
 		return c
 	}
-	da, db := scheduled(a).Date, scheduled(b).Date
+	da, db := due(a), due(b)
 	switch {
 	case da != "" && db == "":
 		return -1
@@ -199,6 +199,14 @@ func HasTag(t *tasklog.Task, tag string) bool {
 func scheduled(t *tasklog.Task) org.Timestamp {
 	ts, _ := org.ParseTimestamp(t.Fields["scheduled"])
 	return ts
+}
+
+// due は期日として DEADLINE の日付を、無ければ SCHEDULED の日付を返す。
+func due(t *tasklog.Task) string {
+	if ts, ok := org.ParseTimestamp(t.Fields["deadline"]); ok {
+		return ts.Date
+	}
+	return scheduled(t).Date
 }
 
 // Repeating は SCHEDULED か DEADLINE に repeater があるかを返す。

@@ -54,6 +54,8 @@ func TestChooseOrder(t *testing.T) {
 		{"優先度 A が期日より先", []task{todo("due", "scheduled", "<2026-11-18 Wed>"), todo("prio", "priority", "A")}, "prio"},
 		{"優先度の無い task は B", []task{todo("low", "priority", "C"), todo("plain")}, "plain"},
 		{"SCHEDULED を期日とし、近いものが先", []task{todo("plain"), todo("later", "scheduled", "<2026-11-17 Tue>"), todo("sooner", "scheduled", "<2026-11-10 Tue>")}, "sooner"},
+		{"DEADLINE を SCHEDULED より期日として先に見る", []task{todo("sched", "scheduled", "<2026-11-10 Tue>"), todo("dead", "scheduled", "<2026-11-01 Sun>", "deadline", "<2026-11-20 Fri>"), todo("soon", "deadline", "<2026-11-15 Sun>")}, "sched"},
+		{"DEADLINE だけでも期日になる", []task{todo("plain"), todo("dead", "deadline", "<2026-11-30 Mon>")}, "dead"},
 		{"WIP が TODO より先", []task{todo("a"), todo("b", "state", "WIP")}, "b"},
 		{"WIP の次に本人の手が要るもの", []task{todo("a"), todo("b", "tag:handoff", "t")}, "b"},
 	}
