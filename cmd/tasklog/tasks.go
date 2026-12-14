@@ -40,7 +40,7 @@ func (c *context) task(id string) (*tasklog.View, *tasklog.Task, error) {
 func stamp(c *context) string { return c.now().Format("[2006-01-02 Mon 15:04]") }
 
 var todoCommand = command{
-	usage: "todo ID STATE  TODO 状態を STATE(TODO・WIP・DONE・CANCELLED)にしてコミットする。完了なら closed を書き、SCHEDULED に repeater があれば進めて TODO に戻す",
+	usage: "todo ID STATE  TODO 状態を STATE(TODO・WIP・DONE・CANCELLED)にしてコミットする。完了なら closed を書き、SCHEDULED か DEADLINE に repeater があれば進めて TODO に戻す",
 	run: func(c *context, args []string) error {
 		if len(args) != 2 {
 			return errUsage

@@ -188,8 +188,8 @@ func TestChooseReportsNone(t *testing.T) {
 }
 
 func TestRepeating(t *testing.T) {
-	all := tasks("Next", todo("r", "scheduled", "<2026-11-18 Wed .+1d>"), todo("n", "scheduled", "<2026-11-18 Wed>"))
-	if !taskpick.Repeating(all["r"]) || taskpick.Repeating(all["n"]) {
+	all := tasks("Next", todo("r", "scheduled", "<2026-11-18 Wed .+1d>"), todo("n", "scheduled", "<2026-11-18 Wed>"), todo("d", "deadline", "<2026-11-20 Fri +1w>"))
+	if !taskpick.Repeating(all["r"]) || taskpick.Repeating(all["n"]) || !taskpick.Repeating(all["d"]) {
 		t.Error("repeater の判定が違う")
 	}
 }

@@ -75,6 +75,25 @@ func TestDoneOnARepeaterShiftsScheduledAndReopens(t *testing.T) {
 	}
 }
 
+func TestDoneShiftsEachPlanningTimestampThatRepeats(t *testing.T) {
+	cases := []struct{ name, scheduled, deadline, wantScheduled, wantDeadline string }{
+		{"DEADLINE だけ", "", "<2026-12-12 Sat +1w>", "", "<2026-12-19 Sat +1w>"},
+		{"両方", "<2026-12-10 Thu +1w>", "<2026-12-12 Sat +1w>", "<2026-12-17 Thu +1w>", "<2026-12-19 Sat +1w>"},
+		{"SCHEDULED は repeater 無し", "<2026-12-10 Thu>", "<2026-12-12 Sat .+1d>", "<2026-12-10 Thu>", "<2026-12-14 Mon .+1d>"},
+	}
+	for _, c := range cases {
+		a := task("state", "TODO", "scheduled", c.scheduled, "deadline", c.deadline)
+		w, err := taskstate.Writes(a, "DONE", sunday)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := fold(a, w)
+		if got["scheduled"] != c.wantScheduled || got["deadline"] != c.wantDeadline || got["state"] != "TODO" {
+			t.Errorf("%s: got %v", c.name, got)
+		}
+	}
+}
+
 func TestRepeatToState(t *testing.T) {
 	a := task("state", "WIP", "scheduled", "<2026-12-12 Sat +1d>", "prop:REPEAT_TO_STATE", "WIP")
 	w, _ := taskstate.Writes(a, "DONE", sunday)

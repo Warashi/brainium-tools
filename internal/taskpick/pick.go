@@ -201,10 +201,13 @@ func scheduled(t *tasklog.Task) org.Timestamp {
 	return ts
 }
 
-// Repeating は SCHEDULED に repeater があるかを返す。
+// Repeating は SCHEDULED か DEADLINE に repeater があるかを返す。
 func Repeating(t *tasklog.Task) bool {
-	_, _, _, ok := scheduled(t).Repeater()
-	return ok
+	return slices.ContainsFunc([]string{"scheduled", "deadline"}, func(k string) bool {
+		ts, _ := org.ParseTimestamp(t.Fields[k])
+		_, _, _, ok := ts.Repeater()
+		return ok
+	})
 }
 
 // scheduledAfter は SCHEDULED が now より後かを返す。時刻が無ければ日付

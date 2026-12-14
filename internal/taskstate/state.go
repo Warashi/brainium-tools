@@ -1,6 +1,6 @@
 // Package taskstate は task の TODO 状態を変える書き込みを決める。完了
-// にしたときの CLOSED と、repeater 付きの SCHEDULED を進めて未完了に戻
-// す動き(org-auto-repeat-maybe)を受け持つ。
+// にしたときの CLOSED と、repeater 付きの SCHEDULED・DEADLINE を進めて
+// 未完了に戻す動き(org-auto-repeat-maybe)を受け持つ。
 package taskstate
 
 import (
@@ -24,8 +24,8 @@ func Valid(state string) bool {
 }
 
 // Writes は t を now に state にする書き込みを返す。完了にすると closed
-// に now を書き、未完了にすると closed を消す。SCHEDULED に repeater が
-// あれば、完了の state を記録した後に SCHEDULED を進め、
+// に now を書き、未完了にすると closed を消す。SCHEDULED か DEADLINE に
+// repeater があれば、完了の state を記録した後に repeater のあるものを進め、
 // prop:REPEAT_TO_STATE か TODO に戻し、prop:LAST_REPEAT に now を書く。
 func Writes(t *tasklog.Task, state string, now time.Time) ([]tasklog.Write, error) {
 	if !Valid(state) {
@@ -36,25 +36,27 @@ func Writes(t *tasklog.Task, state string, now time.Time) ([]tasklog.Write, erro
 	if !slices.Contains(Closed, state) {
 		return []tasklog.Write{w("state", state), w("closed", "")}, nil
 	}
-	ts, ok := org.ParseTimestamp(t.Fields["scheduled"])
-	mark, n, unit, repeats := ts.Repeater()
-	if !ok || !repeats {
-		return []tasklog.Write{w("state", state), w("closed", stamp)}, nil
+	var shifted []tasklog.Write
+	for _, k := range []string{"scheduled", "deadline"} {
+		ts, ok := org.ParseTimestamp(t.Fields[k])
+		mark, n, unit, repeats := ts.Repeater()
+		if !ok || !repeats {
+			continue
+		}
+		if unit == "h" {
+			return nil, fmt.Errorf("時間単位の repeater %s は扱えない", ts)
+		}
+		shifted = append(shifted, w(k, shift(ts, mark, n, unit, now).String()))
 	}
-	if unit == "h" {
-		return nil, fmt.Errorf("時間単位の repeater %s は扱えない", ts)
+	if len(shifted) == 0 {
+		return []tasklog.Write{w("state", state), w("closed", stamp)}, nil
 	}
 	to := "TODO"
 	if v := t.Fields["prop:REPEAT_TO_STATE"]; slices.Contains(Open, v) {
 		to = v
 	}
-	return []tasklog.Write{
-		w("state", state),
-		w("scheduled", shift(ts, mark, n, unit, now).String()),
-		w("prop:LAST_REPEAT", stamp),
-		w("closed", ""),
-		w("state", to),
-	}, nil
+	writes := append([]tasklog.Write{w("state", state)}, shifted...)
+	return append(writes, w("prop:LAST_REPEAT", stamp), w("closed", ""), w("state", to)), nil
 }
 
 // shift は repeater に従って日付を進める。.+ は今日から、++ は今日より後
