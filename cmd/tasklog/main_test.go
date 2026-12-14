@@ -62,6 +62,15 @@ func call(t *testing.T, c *context, stdin string, args ...string) string {
 	return out.String()
 }
 
+func TestSetWritesADeadline(t *testing.T) {
+	c := newRepo(t)
+	id := strings.TrimSpace(call(t, c, "", "capture", "-title", "申請する"))
+	call(t, c, "", "set", id, "deadline=<2026-12-20 Sun -3d>")
+	if got := call(t, c, "", "show", id); !strings.Contains(got, "\ndeadline: <2026-12-20 Sun -3d>\n") {
+		t.Fatalf("show =\n%s\nwant a deadline line", got)
+	}
+}
+
 func TestCaptureSetAndShowRoundTripThroughCommits(t *testing.T) {
 	c := newRepo(t)
 	id := strings.TrimSpace(call(t, c, "本文\n", "capture", "-title", "記事を書く"))

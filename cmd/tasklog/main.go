@@ -181,7 +181,7 @@ var captureCommand = command{
 }
 
 // fixedKeys は tag: と prop: 以外に書けるキー。
-var fixedKeys = []string{"title", "state", "priority", "scheduled", "closed", "body", "list", "order"}
+var fixedKeys = []string{"title", "state", "priority", "scheduled", "deadline", "closed", "body", "list", "order"}
 
 func validKey(k string) bool {
 	if name, ok := strings.CutPrefix(k, "tag:"); ok {

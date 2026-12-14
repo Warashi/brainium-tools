@@ -26,6 +26,9 @@ func Render(t *tasklog.Task, level int) string {
 	if v := f["closed"]; v != "" {
 		planning = append(planning, "CLOSED: "+v)
 	}
+	if v := f["deadline"]; v != "" {
+		planning = append(planning, "DEADLINE: "+v)
+	}
 	if v := f["scheduled"]; v != "" {
 		planning = append(planning, "SCHEDULED: "+v)
 	}

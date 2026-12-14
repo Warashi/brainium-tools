@@ -151,7 +151,7 @@ task を出すときは `lines:` に `tasks.org` の行範囲を添える。時�
 task と inbox を、全 clone が共有する週ごとの追記ログ
 `tasks/events/<ISO 年>-W<週>.jsonl` に 1 行 1 イベントで積む。イベントは
 task の 1 つのキー(`title`・`state`・`priority`・`scheduled`・
-`closed`・`body`・`list`・`order`・`tag:<名前>`・`prop:<名前>`)に値
+`deadline`・`closed`・`body`・`list`・`order`・`tag:<名前>`・`prop:<名前>`)に値
 を書く操作で、キーごとに時計の後のものが勝つ(時計が同じなら値の大き
 い方)。どの順に畳んでも同じ状態になるので、clone 間は同じディレクトリ
 の `.gitattributes` の `merge=union` で、merge・cherry-pick・rebase と
