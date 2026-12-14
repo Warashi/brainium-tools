@@ -16,7 +16,7 @@ func TestPagesListTasksAndShowOne(t *testing.T) {
 	if _, err := l.Append(now, tasklog.Clock{}, []tasklog.Write{
 		{Task: "a", Key: "list", Value: "Next"}, {Task: "a", Key: "title", Value: "<記事>を書く"},
 		{Task: "a", Key: "state", Value: "TODO"}, {Task: "a", Key: "tag:weekend", Value: "t"},
-		{Task: "a", Key: "body", Value: "本文"},
+		{Task: "a", Key: "body", Value: "本文は [[id:b][済んだ task]] と [[id:none][無い task]]\nを指す"},
 		{Task: "b", Key: "list", Value: "archive"}, {Task: "b", Key: "title", Value: "済んだ"},
 	}); err != nil {
 		t.Fatal(err)
@@ -32,7 +32,7 @@ func TestPagesListTasksAndShowOne(t *testing.T) {
 		t.Fatalf("index %d:\n%s", code, body)
 	}
 	code, body = get("/task/a")
-	if code != 200 || !strings.Contains(body, "<pre>本文</pre>") || !strings.Contains(body, "<td>TODO</td>") {
+	if code != 200 || !strings.Contains(body, `<p>本文は <a href="/task/b">済んだ task</a> と 無い task を指す</p>`) || !strings.Contains(body, "<td>TODO</td>") {
 		t.Fatalf("task %d:\n%s", code, body)
 	}
 	if code, _ := get("/task/none"); code != 404 {

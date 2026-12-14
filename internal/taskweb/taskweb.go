@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Warashi/brainium-tools/internal/orghtml"
 	"github.com/Warashi/brainium-tools/internal/tasklog"
 	"github.com/Warashi/brainium-tools/internal/taskorg"
 	"github.com/Warashi/brainium-tools/internal/taskpick"
@@ -32,7 +33,7 @@ type section struct {
 type detail struct {
 	ID, Title string
 	Fields    [][2]string
-	Body      string
+	Body      template.HTML
 }
 
 // Handler は l の task の一覧と 1 件ずつのページと、予定のページを出す。
@@ -77,7 +78,7 @@ func handler(l tasklog.Log, now func() time.Time) http.Handler {
 			http.NotFound(w, r)
 			return
 		}
-		d := detail{ID: t.ID, Title: t.Fields["title"], Body: t.Fields["body"]}
+		d := detail{ID: t.ID, Title: t.Fields["title"], Body: orghtml.Render(t.Fields["body"], taskLinks(tasks))}
 		for k, v := range t.Fields {
 			if k != "body" && k != "title" && k != "logbook" {
 				d.Fields = append(d.Fields, [2]string{k, v})
@@ -87,6 +88,16 @@ func handler(l tasklog.Log, now func() time.Time) http.Handler {
 		render(w, taskPage, d)
 	})
 	return mux
+}
+
+// taskLinks は task の ID をその task のページへの行き先にする。
+func taskLinks(tasks map[string]*tasklog.Task) func(string) (string, bool) {
+	return func(id string) (string, bool) {
+		if _, ok := tasks[id]; !ok || strings.HasPrefix(id, tasklog.ReservedPrefix) {
+			return "", false
+		}
+		return "/task/" + id, true
+	}
 }
 
 func render(w http.ResponseWriter, t *template.Template, data any) {
@@ -101,7 +112,8 @@ const head = `<!doctype html><html lang="ja"><head><meta charset="utf-8">
 <title>brainium tasks</title>
 <style>body{font-family:sans-serif;max-width:48rem;margin:auto;padding:0 1rem}
 li{margin:.3rem 0}.state{font-weight:bold}.tag{color:#666;font-size:.85em}
-pre{white-space:pre-wrap}.note{color:#a50}</style></head><body>`
+pre{white-space:pre-wrap}.note{color:#a50}
+code{background:#f3f3f3}td{vertical-align:top}.body table td{border:1px solid #ccc;padding:0 .3rem}</style></head><body>`
 
 var indexPage = template.Must(template.New("index").Parse(head + `
 <p><a href="/agenda">予定</a></p>
@@ -112,4 +124,4 @@ var indexPage = template.Must(template.New("index").Parse(head + `
 var taskPage = template.Must(template.New("task").Parse(head + `
 <p><a href="/">一覧</a></p><h1>{{.Title}}</h1>
 <table>{{range .Fields}}<tr><th>{{index . 0}}</th><td>{{index . 1}}</td></tr>{{end}}<tr><th>id</th><td>{{.ID}}</td></tr></table>
-<pre>{{.Body}}</pre></body></html>`))
+<div class="body">{{.Body}}</div></body></html>`))
