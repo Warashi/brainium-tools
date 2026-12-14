@@ -51,6 +51,20 @@ func handler(l tasklog.Log, now func() time.Time) http.Handler {
 		}
 		return tasklog.Fold(events)
 	}
+	// loadPages は task と org ファイルと、id をそのページへの行き先にす
+	// る関数を返す。読めなければ tasks は nil。
+	loadPages := func(w http.ResponseWriter) (map[string]*tasklog.Task, map[string]string, func(string) (string, bool)) {
+		tasks := load(w)
+		if tasks == nil {
+			return nil, nil, nil
+		}
+		files, err := readOrgFiles(l.Root)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return nil, nil, nil
+		}
+		return tasks, files, resolver(fileLinks(files), tasks)
+	}
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
 		tasks := load(w)
 		if tasks == nil {
@@ -68,8 +82,13 @@ func handler(l tasklog.Log, now func() time.Time) http.Handler {
 		render(w, indexPage, sections)
 	})
 	mux.HandleFunc("GET /agenda", agendaHandler(load, now))
+	mux.HandleFunc("GET /file/{path...}", func(w http.ResponseWriter, r *http.Request) {
+		if tasks, files, resolve := loadPages(w); tasks != nil {
+			fileHandler(files, resolve)(w, r)
+		}
+	})
 	mux.HandleFunc("GET /task/{id}", func(w http.ResponseWriter, r *http.Request) {
-		tasks := load(w)
+		tasks, _, resolve := loadPages(w)
 		if tasks == nil {
 			return
 		}
@@ -78,7 +97,7 @@ func handler(l tasklog.Log, now func() time.Time) http.Handler {
 			http.NotFound(w, r)
 			return
 		}
-		d := detail{ID: t.ID, Title: t.Fields["title"], Body: orghtml.Render(t.Fields["body"], taskLinks(tasks))}
+		d := detail{ID: t.ID, Title: t.Fields["title"], Body: orghtml.Render(t.Fields["body"], resolve)}
 		for k, v := range t.Fields {
 			if k != "body" && k != "title" && k != "logbook" {
 				d.Fields = append(d.Fields, [2]string{k, v})
@@ -90,9 +109,14 @@ func handler(l tasklog.Log, now func() time.Time) http.Handler {
 	return mux
 }
 
-// taskLinks は task の ID をその task のページへの行き先にする。
-func taskLinks(tasks map[string]*tasklog.Task) func(string) (string, bool) {
+// resolver は id を、org ファイルの :ID: ならそのページへ、task ならそ
+// の task のページへの行き先にする。journal へ送った capture は journal
+// の見出しも同じ ID を持つので、org ファイルを先に引く。
+func resolver(fileLinks map[string]string, tasks map[string]*tasklog.Task) func(string) (string, bool) {
 	return func(id string) (string, bool) {
+		if href, ok := fileLinks[id]; ok {
+			return href, true
+		}
 		if _, ok := tasks[id]; !ok || strings.HasPrefix(id, tasklog.ReservedPrefix) {
 			return "", false
 		}
