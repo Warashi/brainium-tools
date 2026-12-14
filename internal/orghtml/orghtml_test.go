@@ -40,6 +40,11 @@ func TestRender(t *testing.T) {
 			want:   "<ol>\n<li>a</li>\n<li>b</li>\n</ol>\n",
 		},
 		{
+			name:   "連番から外れた番号は value で残す",
+			source: "8) a\n9) b\n11) c\n",
+			want:   "<ol>\n<li value=\"8\">a</li>\n<li value=\"9\">b</li>\n<li value=\"11\">c</li>\n</ol>\n",
+		},
+		{
 			name:   "item の checkbox と語は item の先頭に残す",
 			source: "- [X] 済んだ\n- 語 :: 説明\n",
 			want:   "<ul>\n<li>[X] 済んだ</li>\n<li>語 :: 説明</li>\n</ul>\n",

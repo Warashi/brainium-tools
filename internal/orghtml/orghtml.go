@@ -6,6 +6,7 @@ import (
 	"html"
 	"html/template"
 	"regexp"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -83,8 +84,13 @@ func (r *renderer) list(n *org.Node) {
 		tag = "ol"
 	}
 	r.b.WriteString("<" + tag + ">\n")
-	for _, item := range n.Children {
-		r.b.WriteString("<li>")
+	for i, item := range n.Children {
+		// 番号は ol が振り直すので、連番から外れたときだけ書いてある番号を残す
+		if v, err := strconv.Atoi(strings.TrimRight(strings.TrimSpace(item.Bullet), ".)")); err == nil && v != i+1 {
+			fmt.Fprintf(&r.b, `<li value="%d">`, v)
+		} else {
+			r.b.WriteString("<li>")
+		}
 		line := r.src[item.Begin:r.lineEnd(item.Begin)]
 		begin := item.Begin + len(line) - len(strings.TrimLeft(line, " \t")) + len(item.Bullet)
 		end := r.lineEnd(item.Begin)
