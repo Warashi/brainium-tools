@@ -51,6 +51,8 @@ type Node struct {
 	Key, Value string
 	// LinkType と Path は link の種類と行き先。
 	LinkType, Path string
+	// Bullet は item の箇条書きの記号で、後ろの空白を含む。
+	Bullet string
 	// Secondary は headline の title と item の tag の object。org-element
 	// と同じく Children には入れない。
 	Secondary []*Node

@@ -134,7 +134,7 @@ func (p *parser) skipBlockOrDrawer(pos, limit int) int {
 func (p *parser) item(pos, limit int) *Node {
 	m := fullItemRe.FindStringSubmatchIndex(p.line(pos))
 	end := min(limit, p.listItems[pos].end)
-	n := &Node{Type: TypeItem, Begin: pos, End: end, ContentsBegin: -1, ContentsEnd: -1}
+	n := &Node{Type: TypeItem, Begin: pos, End: end, ContentsBegin: -1, ContentsEnd: -1, Bullet: p.src[pos+m[2] : pos+m[3]]}
 	contents := pos + m[1]
 	if m[4] >= 0 {
 		if strings.ContainsAny(p.src[pos+m[2]:pos+m[3]], ".)") {

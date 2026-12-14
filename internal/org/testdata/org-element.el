@@ -14,6 +14,7 @@
 
 (defconst org-diff--attributes
   '((headline :level)
+    (item :bullet)
     (link :type :path)
     (node-property :key :value)
     (keyword :key :value))
