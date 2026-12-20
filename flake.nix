@@ -54,11 +54,7 @@
             version = "0.1.0";
             src = self;
             modRoot = "cmd/taskweb-tailnet";
-            # vendor/ は replace 先の root の module も写すので、vendorHash が
-            # 変わらないまま古い root で build される。go mod download の
-            # module cache は replace 先を含まない
-            proxyVendor = true;
-            vendorHash = "sha256-/RZ8O+9MeN8SfT3gabWXqXH69eR972yUdmMSAn1PZnA=";
+            vendorHash = "sha256-6b5ZAdNGqAUXAiemNQLtasKW6fo8Ko4EvFO9Qr3NM5c=";
             meta.mainProgram = "taskweb-tailnet";
           };
         in

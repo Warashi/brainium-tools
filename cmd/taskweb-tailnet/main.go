@@ -1,35 +1,35 @@
-// Command taskweb-tailnet は taskweb のページを、自前の Tailscale ノードと
-// して tailnet の中だけに HTTPS で出す。証明書は Tailscale から取るので、
-// tailnet の MagicDNS と HTTPS を有効にしておく。http は https へ移す。
-// host に tailscaled を要らず、ローカルのポートも開けない。初回はログに出
-// る URL を開いてノードを登録する。
+// Command taskweb-tailnet は unix socket で待つ taskweb を、自前の
+// Tailscale ノードとして tailnet の中だけに HTTPS で出す。証明書は
+// Tailscale から取るので、tailnet の MagicDNS と HTTPS を有効にしておく。
+// http は https へ移す。host に tailscaled を要らず、ローカルのポートも
+// 開けない。初回はログに出る URL を開いてノードを登録する。
 //
-// -tasklog を渡すと、tailnet に届く相手は誰でも画面から task を書ける。
+// ノードの鍵を持つこのプロセスは中継だけをし、リポジトリを読まない。書
+// き込みで git を動かす taskweb を別の権限で動かせば、リポジトリの Git
+// 設定を書ける相手も鍵に届かない。
 //
-//	taskweb-tailnet [-C DIR] [-hostname NAME] [-state-dir DIR] [-tasklog PATH]
+//	taskweb-tailnet -upstream PATH [-hostname NAME] [-state-dir DIR]
 package main
 
 import (
+	"context"
 	"flag"
 	"log"
+	"net"
 	"net/http"
+	"net/http/httputil"
 	"net/url"
 
-	"github.com/Warashi/brainium-tools/internal/repo"
-	"github.com/Warashi/brainium-tools/internal/tasklog"
-	"github.com/Warashi/brainium-tools/internal/taskweb"
 	"tailscale.com/tsnet"
 )
 
 func main() {
-	dir := flag.String("C", ".", "brainium のリポジトリ")
+	upstream := flag.String("upstream", "", "taskweb が -addr unix:PATH で待つ unix socket")
 	hostname := flag.String("hostname", "taskweb", "tailnet でのホスト名")
 	state := flag.String("state-dir", "", "ノードの鍵と状態を置くディレクトリ。空なら tsnet の既定")
-	writer := flag.String("tasklog", "", "画面からの操作を書く tasklog のパス。空なら読み取り専用")
 	flag.Parse()
-	root, err := repo.Root(*dir)
-	if err != nil {
-		log.Fatal(err)
+	if *upstream == "" {
+		log.Fatal("-upstream が要る")
 	}
 	s := &tsnet.Server{Hostname: *hostname, Dir: *state}
 	defer s.Close()
@@ -44,12 +44,21 @@ func main() {
 		log.Fatal(err)
 	}
 	go func() { log.Fatal(http.Serve(httpLn, redirectToHTTPS(domain))) }()
-	log.Printf("%s の task を tailnet の https://%s/ で出す", root, domain)
-	var write taskweb.Writer
-	if *writer != "" {
-		write = taskweb.Tasklog(*writer, root)
+	log.Printf("%s の taskweb を tailnet の https://%s/ で出す", *upstream, domain)
+	log.Fatal(http.Serve(tlsLn, withHSTS(proxy(*upstream))))
+}
+
+// proxy は、リクエストを socket で待つ taskweb へそのまま渡す。
+func proxy(socket string) http.Handler {
+	return &httputil.ReverseProxy{
+		Rewrite: func(r *httputil.ProxyRequest) {
+			r.SetURL(&url.URL{Scheme: "http", Host: "taskweb"})
+			r.Out.Host = r.In.Host
+		},
+		Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			return (&net.Dialer{}).DialContext(ctx, "unix", socket)
+		}},
 	}
-	log.Fatal(http.Serve(tlsLn, withHSTS(taskweb.Handler(tasklog.Log{Root: root}, write))))
 }
 
 // redirectToHTTPS は、短い名前や http で来たリクエストを、証明書の名前

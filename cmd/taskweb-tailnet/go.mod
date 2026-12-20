@@ -2,10 +2,7 @@ module github.com/Warashi/brainium-tools/cmd/taskweb-tailnet
 
 go 1.27.1
 
-require (
-	github.com/Warashi/brainium-tools v0.0.0
-	tailscale.com v1.104.1
-)
+require tailscale.com v1.104.1
 
 require (
 	filippo.io/edwards25519 v1.2.0 // indirect
@@ -52,5 +49,3 @@ require (
 	golang.zx2c4.com/wireguard/windows v1.0.1 // indirect
 	gvisor.dev/gvisor v0.0.0-20260915211658-a6f909f08a72 // indirect
 )
-
-replace github.com/Warashi/brainium-tools => ../..

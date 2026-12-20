@@ -37,8 +37,9 @@ org-mode で書いた個人の知識リポジトリ(brainium 形式)を扱う Go
     の書き換え)、capture ができる。書き込みは `tasklog` を呼んで行う。
     認証は無く、届く相手は誰でも書けるので、待ち受けるアドレスで絞る
   - `-addr unix:<パス>` は unix socket で待ち受ける
-- `taskweb-tailnet` — `taskweb` のページを、自前の Tailscale ノードとし
-  て tailnet の中だけに HTTPS で出す。tailscale.com に依存するので別
+- `taskweb-tailnet` — unix socket で待つ `taskweb` を、自前の Tailscale
+  ノードとして tailnet の中だけに HTTPS で出す。ノードの鍵を持つ側は中
+  継だけをし、リポジトリを読まない。tailscale.com に依存するので別
   module(`cmd/taskweb-tailnet`)の別パッケージにしてある
 
 汎用化はしていない。下の構成と規約に揃えたリポジトリで使う前提で、
