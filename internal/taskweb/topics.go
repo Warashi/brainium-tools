@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/Warashi/brainium-tools/internal/tasklog"
+	"github.com/Warashi/brainium-tools/internal/taskpick"
 )
 
 // topicKey は task の主題を書くキー。prop:REPO は作業するリポジトリで、
@@ -24,11 +25,28 @@ type topic struct {
 	Name string
 	// Rows は主題の task。Note に一覧のどの欄にあるかを入れる。
 	Rows []row
+	// rank は本人の対応が要る度合い。小さいほど先に出す。
+	rank int
 }
 
-// buildTopics は list にある task を主題ごとに分け、主題の名前の順に、主
-// 題の無いものを最後に並べる。どの欄にあるかを一覧と食い違わせないよう、
-// 主題ごとに buildBoard で分けて欄の順に並べる。
+// topicRank は主題の中で最も対応が要る task のある欄の順位を返す。期限
+// 切れ・今日の予定、手作業待ち、進行中、Next、Waiting の順で、Someday
+// と先送りだけの主題が最後。
+func topicRank(b board) int {
+	needs := []bool{len(b.Overdue)+len(b.Today) > 0, len(b.Handoff) > 0, len(b.Working) > 0}
+	for _, s := range b.Lists {
+		needs = append(needs, s.List != taskpick.SomedayList && len(s.Rows) > 0)
+	}
+	if i := slices.Index(needs, true); i >= 0 {
+		return i
+	}
+	return len(needs)
+}
+
+// buildTopics は list にある task を主題ごとに分け、topicRank の順に並べ
+// る。同じ順位なら主題の名前の順で、主題の無いものを最後にする。どの欄に
+// あるかを一覧と食い違わせないよう、主題ごとに buildBoard で分けて欄の
+// 順に並べる。
 func buildTopics(tasks map[string]*tasklog.Task, now time.Time) []topic {
 	byTopic := map[string]map[string]*tasklog.Task{}
 	for id, t := range tasks {
@@ -45,7 +63,7 @@ func buildTopics(tasks map[string]*tasklog.Task, now time.Time) []topic {
 	var topics []topic
 	for _, name := range names {
 		b := buildBoard(byTopic[name], now)
-		tp := topic{Name: cmp.Or(name, noTopic)}
+		tp := topic{Name: cmp.Or(name, noTopic), rank: topicRank(b)}
 		add := func(note string, rows []row) {
 			for _, r := range rows {
 				r.Note = strings.TrimSpace(note + " " + r.Note)
@@ -62,6 +80,7 @@ func buildTopics(tasks map[string]*tasklog.Task, now time.Time) []topic {
 			topics = append(topics, tp)
 		}
 	}
+	slices.SortStableFunc(topics, func(a, b topic) int { return cmp.Compare(a.rank, b.rank) })
 	return topics
 }
 
