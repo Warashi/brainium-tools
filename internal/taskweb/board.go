@@ -25,12 +25,13 @@ type section struct {
 }
 
 // board は一覧のページ。Lists の前の欄は、本人が次の行動を決めるのに先
-// に見るもの。
+// に見るもの。日付で決まる欄は短く、溜まる手作業待ちに押し出されないよ
+// う先頭に置く。
 type board struct {
-	// Handoff は本人の手作業を待つ task。
-	Handoff []row
 	// Overdue と Today は期限切れと今日の予定。
 	Overdue, Today []agendaItem
+	// Handoff は本人の手作業を待つ task。
+	Handoff []row
 	// Working は Claude が進めている task。
 	Working []row
 	Inbox   []row
@@ -86,9 +87,9 @@ const rowTemplates = `{{define "row"}}<li>{{if .State}}<span class="state">{{.St
 
 var indexPage = template.Must(template.New("index").Parse(head + rowTemplates + itemTemplate + keysScript + `
 <p><a href="/agenda">予定</a> <span class="tag">? でキー操作</span></p>
-{{if .Handoff}}<h2>手作業待ち ({{len .Handoff}})</h2>{{template "rows" .Handoff}}{{end}}
 {{if or .Overdue .Today}}<h2>期限切れ・今日</h2><ul>
 {{range .Overdue}}{{template "item" .}}{{end}}{{range .Today}}{{template "item" .}}{{end}}</ul>{{end}}
+{{if .Handoff}}<h2>手作業待ち ({{len .Handoff}})</h2>{{template "rows" .Handoff}}{{end}}
 {{if .Working}}<h2>進行中 ({{len .Working}})</h2>{{template "rows" .Working}}{{end}}
 {{if .Inbox}}<h2>inbox ({{len .Inbox}})</h2>{{template "rows" .Inbox}}{{end}}
 {{range .Lists}}{{if .Collapsed}}<details><summary>{{.List}} ({{len .Rows}})</summary>{{template "rows" .Rows}}</details>

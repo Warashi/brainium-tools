@@ -41,8 +41,8 @@ func TestIndexPutsWhatNeedsTheUserFirst(t *testing.T) {
 	body := rec.Body.String()
 	at := 0
 	for _, want := range []string{
-		"<h2>手作業待ち (1)</h2>", ">push を頼む</a>",
 		"<h2>期限切れ・今日</h2>", "締切を 2 日過ぎた", "09:00 ",
+		"<h2>手作業待ち (1)</h2>", ">push を頼む</a>",
 		"<h2>進行中 (2)</h2>", ">進め終えた handoff</a>", ">Claude が進めている</a>",
 		"<h2>inbox (1)</h2>", ">思い付き</a>",
 		"<h2>Next (3)</h2>", ">急ぎの task</a>", ">ふつうの task</a>", ">今日の予定</a>",
