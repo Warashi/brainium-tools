@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Warashi/brainium-tools/internal/org"
+	"github.com/Warashi/brainium-tools/internal/orglint"
 )
 
 // capturedRe は :CAPTURED: の値から日付と時刻を取り出す。
@@ -62,7 +63,7 @@ func Journal(root string, env Env, id string) ([]string, error) {
 
 // JournalText は深さ 1 の subtree text を、captured(:CAPTURED: の値)の
 // 日付のデイリーノートへ、Journal と同じ位置に差し込む。デイリーノート
-// が無ければ Journal と同じく作る。
+// が無ければ Journal と同じく作る。本文は orglint と同じ幅で折り返す。
 func JournalText(root string, env Env, text, captured string) ([]string, error) {
 	newID := env.NewID()
 	date, err := capturedTime(captured)
@@ -82,7 +83,8 @@ func JournalText(root string, env Env, text, captured string) ([]string, error) 
 		if later := laterEntry(org.Parse(src), date); later != nil {
 			pos = later.Begin
 		}
-		f.Write(file, insertSubtree(src, pos, alignFirstHeading(text)))
+		entry := string(orglint.Format([]byte(alignFirstHeading(text))))
+		f.Write(file, insertSubtree(src, pos, entry))
 		return nil
 	})
 }

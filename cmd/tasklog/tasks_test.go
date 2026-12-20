@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/Warashi/brainium-tools/internal/orglint"
 )
 
 func TestTodoClosesAndRepeats(t *testing.T) {
@@ -68,6 +70,26 @@ func TestJournalLeavesAnotherSessionsDraftAlone(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(note); string(b) != "書きかけ\n" {
 		t.Fatalf("daily note = %q", b)
+	}
+}
+
+func TestJournalWritesTheEntryAsOrglintWrapsIt(t *testing.T) {
+	c := newRepo(t)
+	body := strings.Repeat("capture の本文を折り返さずに 1 行で書いた。", 6) + "\n"
+	a := strings.TrimSpace(call(t, c, body, "capture", "-title", "a"))
+	call(t, c, "", "journal", a)
+	problems, err := orglint.Run(os.DirFS(c.root), "journal/2026/2026-12-13.org")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(problems) != 0 {
+		t.Fatalf("orglint: %v", problems)
+	}
+	if st, _ := c.git("status", "--porcelain"); st != "" {
+		t.Fatalf("uncommitted changes remain: %s", st)
+	}
+	if n, _ := c.git("rev-list", "--count", "HEAD"); n != "3" {
+		t.Fatalf("commits = %s, want init, capture and one refile", n)
 	}
 }
 
