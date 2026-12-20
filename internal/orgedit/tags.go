@@ -2,17 +2,16 @@ package orgedit
 
 import (
 	"fmt"
-	"regexp"
 	"strings"
-)
 
-var tagNameRe = regexp.MustCompile(`^[\p{L}\p{N}_@#%]+$`)
+	"github.com/Warashi/brainium-tools/internal/org"
+)
 
 // SetTags は :ID: が id の見出しのタグを tags にする。org-set-tags と同
 // じく、タグを org-tags-column に揃える。tags が空ならタグを外す。
 func SetTags(root, id string, tags []string) ([]string, error) {
 	for _, t := range tags {
-		if !tagNameRe.MatchString(t) {
+		if !org.IsTag(t) {
 			return nil, fmt.Errorf("タグ %q に使えない文字がある", t)
 		}
 	}
@@ -21,23 +20,21 @@ func SetTags(root, id string, tags []string) ([]string, error) {
 		if err != nil {
 			return err
 		}
-		start, end := lineBounds(e.Src, e.Headline.Begin)
-		f.Write(e.Path, e.Src[:start]+withTags(e.Src[start:end], tags)+e.Src[end:])
+		f.Write(e.Path, withTags(e.Src, e.Headline, tags))
 		return nil
 	})
 }
 
-// withTags は見出しの行(改行なし)のタグを tags に替える。
-func withTags(line string, tags []string) string {
-	head := line
-	if m := starsRe.FindStringIndex(line); m != nil {
-		if t := tagsRe.FindStringSubmatchIndex(line[m[1]:]); t != nil {
-			head = line[:m[1]+t[0]]
-		}
+// withTags は見出し h のタグを tags に替えた src を返す。
+func withTags(src string, h *org.Node, tags []string) string {
+	_, end := lineBounds(src, h.Begin)
+	headEnd := end
+	if h.TagsBegin < h.TagsEnd {
+		headEnd = h.TagsBegin
 	}
-	head = strings.TrimRight(head, " \t")
-	if len(tags) == 0 {
-		return head
+	head := strings.TrimRight(src[h.Begin:headEnd], " \t")
+	if len(tags) > 0 {
+		head = alignTags(head, ":"+strings.Join(tags, ":")+":")
 	}
-	return alignTags(head, ":"+strings.Join(tags, ":")+":")
+	return src[:h.Begin] + head + src[end:]
 }

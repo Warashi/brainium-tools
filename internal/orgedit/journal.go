@@ -109,9 +109,9 @@ func insertSubtree(src string, pos int, text string) string {
 // alignFirstHeading は org-refile が貼った後にするのと同じく、先頭の見
 // 出しのタグを揃え直す。
 func alignFirstHeading(text string) string {
-	end := strings.IndexByte(text, '\n')
-	if end < 0 {
-		end = len(text)
+	first := org.Parse(text).Children
+	if len(first) == 0 || first[0].Type != org.TypeHeadline {
+		return text
 	}
-	return realignTags(text[:end]) + text[end:]
+	return realignTags(text, first[0])
 }
