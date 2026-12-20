@@ -194,7 +194,7 @@ func validKey(k string) bool {
 }
 
 var setCommand = command{
-	usage: "set ID KEY=VALUE...  キーを書いてコミットする。VALUE が空なら消し、- なら標準入力を読む。KEY は " + strings.Join(fixedKeys, "・") + "・tag:<名前>・prop:<名前>",
+	usage: "set ID KEY=VALUE...  キーを書いてコミットする。VALUE が空なら消す。body=- は本文を標準入力から読む。KEY は " + strings.Join(fixedKeys, "・") + "・tag:<名前>・prop:<名前>",
 	run: func(c *context, args []string) error {
 		if len(args) < 2 {
 			return errUsage
@@ -210,7 +210,6 @@ var setCommand = command{
 		}
 		var writes []tasklog.Write
 		var keys []string
-		stdin := false
 		for _, kv := range args[1:] {
 			k, val, ok := strings.Cut(kv, "=")
 			if !ok || !validKey(k) {
@@ -219,18 +218,14 @@ var setCommand = command{
 			if k == "list" && !slices.Contains(tasklog.Lists, val) {
 				return fmt.Errorf("list %q は無い。%s のどれか", val, strings.Join(tasklog.Lists, "・"))
 			}
-			if val == "-" {
-				if stdin {
-					return errors.New("標準入力を読むキーは 1 つまで")
-				}
-				stdin = true
+			if k == "body" && val == "-" {
 				b, err := io.ReadAll(c.in)
 				if err != nil {
 					return err
 				}
 				val = strings.TrimRight(string(b), "\n")
 				if val == "" {
-					return fmt.Errorf("%s=- の標準入力が空。値を消すなら %s= と書く", k, k)
+					return errors.New("body=- の標準入力が空。本文を消すなら body= と書く")
 				}
 			}
 			writes = append(writes, tasklog.Write{Task: id, Key: k, Value: val})

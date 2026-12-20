@@ -271,6 +271,15 @@ func TestSetKeepsTheBodyWhenStandardInputIsEmpty(t *testing.T) {
 	}
 }
 
+func TestSetWritesADashToKeysOtherThanTheBody(t *testing.T) {
+	c := newRepo(t)
+	id := strings.TrimSpace(call(t, c, "", "capture", "-title", "a"))
+	call(t, c, "", "set", id, "prop:REPO=-")
+	if got := call(t, c, "", "show", id); !strings.Contains(got, "\nprop:REPO: -\n") {
+		t.Fatalf("show =\n%s\nwant prop:REPO: -", got)
+	}
+}
+
 func TestConcurrentWritersInOneTreeAllCommit(t *testing.T) {
 	c := newRepo(t)
 	id := strings.TrimSpace(call(t, c, "", "capture", "-title", "a"))
