@@ -10,17 +10,21 @@ import (
 	"github.com/Warashi/brainium-tools/internal/org"
 )
 
-// Entry は :ID: で引いた見出し 1 つと、それを含むファイル。
+// Entry は :ID: で引いた見出しかファイル 1 つと、それを含むファイル。
 type Entry struct {
 	// Path はリポジトリルートからの相対パス。
-	Path     string
-	Src      string
-	Root     *org.Node
-	Headline *org.Node
+	Path string
+	Src  string
+	Root *org.Node
+	// Node は見出し。ID がファイル先頭のドロワーのものなら Root。
+	Node *org.Node
 }
 
-// Find はリポジトリの org ファイルから、:ID: が id の見出しを探す。見
-// 出しが無いか、2 つ以上あればエラーにする。
+// IsFile は、引いた ID がファイル先頭のドロワーのものかを返す。
+func (e *Entry) IsFile() bool { return e.Node.Type == org.TypeOrgData }
+
+// Find はリポジトリの org ファイルから、:ID: が id の見出しかファイルを
+// 探す。無いか、2 つ以上あればエラーにする。
 func Find(f *Files, id string) (*Entry, error) {
 	if id == "" {
 		return nil, fmt.Errorf("ID が空")
@@ -53,8 +57,8 @@ func Find(f *Files, id string) (*Entry, error) {
 			return err
 		}
 		root := org.Parse(src)
-		for _, h := range headlinesWithID(root, id) {
-			found = append(found, &Entry{Path: rel, Src: src, Root: root, Headline: h})
+		for _, n := range nodesWithID(root, id) {
+			found = append(found, &Entry{Path: rel, Src: src, Root: root, Node: n})
 		}
 		return nil
 	})
@@ -63,7 +67,7 @@ func Find(f *Files, id string) (*Entry, error) {
 	}
 	switch len(found) {
 	case 0:
-		return nil, fmt.Errorf("ID %s の見出しが無い", id)
+		return nil, fmt.Errorf("ID %s の見出しもファイルも無い", id)
 	case 1:
 		return found[0], nil
 	}
@@ -71,17 +75,21 @@ func Find(f *Files, id string) (*Entry, error) {
 	for _, e := range found {
 		where = append(where, e.Path)
 	}
-	return nil, fmt.Errorf("ID %s の見出しが複数ある: %s", id, strings.Join(where, ", "))
+	return nil, fmt.Errorf("ID %s が複数ある: %s", id, strings.Join(where, ", "))
 }
 
-func headlinesWithID(root *org.Node, id string) []*org.Node {
-	var hs []*org.Node
-	walkHeadlines(root, func(h *org.Node) {
-		if v, ok := property(h, "ID"); ok && v == id {
-			hs = append(hs, h)
+// nodesWithID は :ID: が id の節点を文書の順に返す。ファイル先頭のドロ
+// ワーの ID は root で表す。
+func nodesWithID(root *org.Node, id string) []*org.Node {
+	var ns []*org.Node
+	match := func(n *org.Node) {
+		if v, ok := property(n, "ID"); ok && v == id {
+			ns = append(ns, n)
 		}
-	})
-	return hs
+	}
+	match(root)
+	walkHeadlines(root, match)
+	return ns
 }
 
 // walkHeadlines は n 配下の見出しを文書の順にたどる。
@@ -94,10 +102,19 @@ func walkHeadlines(n *org.Node, fn func(*org.Node)) {
 	}
 }
 
-// property は見出しの PROPERTIES ドロワーにある key の値を返す。org と
-// 同じく key の大文字・小文字は区別しない。
-func property(h *org.Node, key string) (string, bool) {
-	drawer := org.HeadlineProperties(h)
+// properties は見出しかファイル(org-data)n の PROPERTIES ドロワーを返す。
+// 無ければ nil。
+func properties(n *org.Node) *org.Node {
+	if n.Type == org.TypeOrgData {
+		return org.FileProperties(n)
+	}
+	return org.HeadlineProperties(n)
+}
+
+// property は見出しかファイル n の PROPERTIES ドロワーにある key の値を
+// 返す。org と同じく key の大文字・小文字は区別しない。
+func property(n *org.Node, key string) (string, bool) {
+	drawer := properties(n)
 	if drawer == nil {
 		return "", false
 	}

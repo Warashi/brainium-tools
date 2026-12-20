@@ -13,8 +13,8 @@ org-mode で書いた個人の知識リポジトリ(brainium 形式)を扱う Go
   うが安い部分を畳み、出力は `-max-bytes` に収まるまで削る
 - `notestatus` — 精錬待ち(`draft` と `:STALE_AFTER:` 超過)のノートの列挙
 - `notesearch-eval` — 評価クエリ集で `notesearch` のランキングを測る
-- `orgedit` — 見出しのプロパティとタグの編集を、Emacs の org の操作と同
-  じ結果になるように行う。agent が見出しやドロワーを手で書く代わりに使
+- `orgedit` — 見出しとファイルのプロパティ、見出しのタグの編集を、Emacs
+  の org の操作と同じ結果になるように行う。agent が見出しやドロワーを手で書く代わりに使
   う
 - `tasklog` — task と inbox を `tasks/events/` のイベントログで読み書き
   し、first-step が次に一手を切り出す task を選ぶ
@@ -110,7 +110,8 @@ $ orgedit delete-property <ID> WORKING
 $ orgedit set-tags <ID> handoff weekend    # タグが無ければ外す
 ```
 
-見出しは `:ID:` で指し、書き換えたファイルをリポジトリルートからの相対
+見出しは `:ID:` で指す。プロパティは、ファイル先頭のドロワーの `:ID:`
+でファイルも指せる。書き換えたファイルをリポジトリルートからの相対
 パスで 1 行ずつ出す。リポジトリは作業ディレクトリから決め、別の場所から
 は `orgedit -C <dir> ...` で指す。git には触らない。読んでから書くまでの間に他の書き
 手がファイルを変えていたら、読み直してかけ直す。各操作が Emacs の org

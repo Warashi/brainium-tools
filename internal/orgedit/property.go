@@ -12,16 +12,20 @@ func propertyLine(key, value string) string {
 	return fmt.Sprintf("%-10s %s\n", ":"+key+":", value)
 }
 
-// PutProperty は org-entry-put と同じく、見出し h の key を value にした
-// src を返す。key が既にあればその行を置き換え、無ければドロワーの末尾
-// に足す。ドロワーが無ければ見出しと計画行の直後に作る。
+// PutProperty は org-entry-put と同じく、見出しかファイル h の key を
+// value にした src を返す。key が既にあればその行を置き換え、無ければド
+// ロワーの末尾に足す。見出しにドロワーが無ければ見出しと計画行の直後に作
+// る。ファイル先頭のドロワーは作らない。
 func PutProperty(src string, h *org.Node, key, value string) (string, error) {
 	if value == "" {
 		return "", fmt.Errorf("%s の値が空", key)
 	}
 	line := propertyLine(key, value)
-	drawer := org.HeadlineProperties(h)
+	drawer := properties(h)
 	if drawer == nil {
+		if h.Type == org.TypeOrgData {
+			return "", fmt.Errorf("ファイル先頭に PROPERTIES ドロワーが無い")
+		}
 		pos := afterPlanning(src, h)
 		return insertLines(src, pos, ":PROPERTIES:\n"+line+":END:\n"), nil
 	}
@@ -33,11 +37,11 @@ func PutProperty(src string, h *org.Node, key, value string) (string, error) {
 	return src[:drawerEndLine(src, drawer)] + line + src[drawerEndLine(src, drawer):], nil
 }
 
-// DeleteProperty は org-entry-delete と同じく、見出し h の key の行を消
-// した src を返す。ドロワーが空になればドロワーごと消す。key が無ければ
+// DeleteProperty は org-entry-delete と同じく、見出しかファイル h の key
+// の行を消した src を返す。ドロワーが空になればドロワーごと消す。key が無ければ
 // src をそのまま返す。
 func DeleteProperty(src string, h *org.Node, key string) string {
-	drawer := org.HeadlineProperties(h)
+	drawer := properties(h)
 	if drawer == nil {
 		return src
 	}

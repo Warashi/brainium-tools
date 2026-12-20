@@ -8,7 +8,8 @@ import (
 )
 
 // SetTags は :ID: が id の見出しのタグを tags にする。org-set-tags と同
-// じく、タグを org-tags-column に揃える。tags が空ならタグを外す。
+// じく、タグを org-tags-column に揃える。tags が空ならタグを外す。ファ
+// イルのタグ(#+filetags:)は扱わないので、id がファイルを指せば断る。
 func SetTags(root, id string, tags []string) ([]string, error) {
 	for _, t := range tags {
 		if !org.IsTag(t) {
@@ -20,7 +21,10 @@ func SetTags(root, id string, tags []string) ([]string, error) {
 		if err != nil {
 			return err
 		}
-		f.Write(e.Path, withTags(e.Src, e.Headline, tags))
+		if e.IsFile() {
+			return fmt.Errorf("ID %s は見出しでなくファイル %s を指す", id, e.Path)
+		}
+		f.Write(e.Path, withTags(e.Src, e.Node, tags))
 		return nil
 	})
 }

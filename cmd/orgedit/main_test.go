@@ -75,6 +75,26 @@ func TestSetsPropertiesAndTagsOfAHeading(t *testing.T) {
 	}
 }
 
+func TestSetsPropertiesOfAFile(t *testing.T) {
+	c, out := newContext(t)
+	for _, args := range [][]string{
+		{"set-property", "file-1116", "STATUS", "stable"},
+		{"set-property", "file-1116", "VERIFIED", "2026-11-16"},
+		{"delete-property", "file-1116", "STATUS"},
+	} {
+		if err := execute(c, args); err != nil {
+			t.Fatalf("%v: %v", args, err)
+		}
+	}
+	if want := strings.Repeat(journalPath+"\n", 3); out.String() != want {
+		t.Errorf("出力 = %q, want %q", out.String(), want)
+	}
+	want := strings.Replace(journal, ":ID:       file-1116\n", ":ID:       file-1116\n:VERIFIED: 2026-11-16\n", 1)
+	if got := read(t, c); got != want {
+		t.Errorf("%s:\n%s", journalPath, got)
+	}
+}
+
 func TestFlagsMayFollowTheID(t *testing.T) {
 	c, _ := newContext(t)
 	if err := execute(c, []string{"set-property", "entry", "WORKING", "-now"}); err != nil {
@@ -93,6 +113,7 @@ func TestArgumentErrors(t *testing.T) {
 		{"delete-property", "entry"},
 		{"set-tags"},
 		{"set-tags", "entry", "a b"},
+		{"set-tags", "file-1116", "handoff"},
 	} {
 		c, _ := newContext(t)
 		if err := execute(c, args); err == nil {

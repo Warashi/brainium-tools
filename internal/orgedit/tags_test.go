@@ -29,3 +29,13 @@ func TestSetTagsMatchesEmacs(t *testing.T) {
 		tags("和文の見出しに付ける", "t-tag", []string{"weekend"}),
 	})
 }
+
+func TestSetTagsRejectsTheIDOfAFile(t *testing.T) {
+	root := writeRepo(t, t.TempDir(), map[string]string{"notes/n.org": noteOrg})
+	if _, err := SetTags(root, "note-1", []string{"handoff"}); err == nil {
+		t.Error("ファイルの ID でもエラーにならない")
+	}
+	if got := readRepo(t, root)["notes/n.org"]; got != noteOrg {
+		t.Errorf("notes/n.org が変わった:\n%s", got)
+	}
+}
