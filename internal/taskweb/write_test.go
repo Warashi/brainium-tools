@@ -69,7 +69,8 @@ func TestPostsRunTasklog(t *testing.T) {
 		{"repeater の SCHEDULED は書き換えない", "/task/r", []string{"do", "snooze", "date", "2026-12-21"}, 400, "", nil},
 		{"inbox の entry は操作しない", "/task/i", []string{"do", "done"}, 400, "", nil},
 		{"無い task", "/task/none", []string{"do", "done"}, 404, "", nil},
-		{"題の無い capture", "/capture", []string{"title", " "}, 400, "", nil},
+		{"題の無い capture", "/capture", []string{"title", " ", "body", "牛乳"}, 400, "", nil},
+		{"本文の無い capture", "/capture", []string{"title", "買い物", "body", " \r\n"}, 400, "", nil},
 	} {
 		rec := post(c.path, nil, c.form...)
 		if rec.Code != c.code || rec.Header().Get("Location") != c.location || !reflect.DeepEqual(calls, c.calls) {
@@ -91,8 +92,8 @@ func TestPostsRunTasklog(t *testing.T) {
 	if body := get(h, "/task/i"); strings.Contains(body, "<form") {
 		t.Errorf("inbox の entry に操作がある:\n%s", body)
 	}
-	if body := get(h, "/"); !strings.Contains(body, `action="/capture"`) {
-		t.Errorf("一覧に capture が無い:\n%s", body)
+	if body := get(h, "/"); !strings.Contains(body, `action="/capture"`) || !strings.Contains(body, `<textarea name="body" required`) {
+		t.Errorf("一覧に capture が無いか、本文が必須でない:\n%s", body)
 	}
 
 	readOnly := handler(l, func() time.Time { return now }, nil)

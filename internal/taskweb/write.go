@@ -161,6 +161,10 @@ func addWrites(mux *http.ServeMux, load func(http.ResponseWriter) map[string]*ta
 			return
 		}
 		body := strings.ReplaceAll(r.PostFormValue("body"), "\r\n", "\n")
+		if strings.TrimSpace(body) == "" {
+			http.Error(w, "本文が無い", http.StatusBadRequest)
+			return
+		}
 		run(w, r, "/", body, [][]string{{"capture", "-title", title}})
 	})
 }
@@ -173,5 +177,5 @@ const actionsTemplate = `{{with .Actions}}<form class="actions" method="post" ac
 </form>{{end}}`
 
 const captureTemplate = `{{if .Write}}<details id="capture"><summary>capture</summary><form method="post" action="/capture">
-<p><input name="title" placeholder="見出し" required size="50"></p><p><textarea name="body" rows="4" cols="60" placeholder="本文"></textarea></p>
+<p><input name="title" placeholder="見出し" required size="50"></p><p><textarea name="body" required rows="4" cols="60" placeholder="本文"></textarea></p>
 <p><button>inbox に入れる</button></p></form></details>{{end}}`
