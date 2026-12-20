@@ -229,6 +229,9 @@ var setCommand = command{
 					return err
 				}
 				val = strings.TrimRight(string(b), "\n")
+				if val == "" {
+					return fmt.Errorf("%s=- の標準入力が空。値を消すなら %s= と書く", k, k)
+				}
 			}
 			writes = append(writes, tasklog.Write{Task: id, Key: k, Value: val})
 			keys = append(keys, k)

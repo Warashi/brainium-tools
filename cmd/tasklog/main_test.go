@@ -256,6 +256,21 @@ func TestSetRejectsUnknownKeysAndTasks(t *testing.T) {
 	}
 }
 
+func TestSetKeepsTheBodyWhenStandardInputIsEmpty(t *testing.T) {
+	c := newRepo(t)
+	id := strings.TrimSpace(call(t, c, "本文\n", "capture", "-title", "a"))
+	for _, stdin := range []string{"", "\n"} {
+		cc := *c
+		cc.in, cc.out = strings.NewReader(stdin), &strings.Builder{}
+		if err := execute(&cc, []string{"set", id, "state=TODO", "body=-"}); err == nil {
+			t.Errorf("body=- accepted the standard input %q", stdin)
+		}
+	}
+	if got := call(t, c, "", "show", id); !strings.HasSuffix(got, "\n\n本文\n") || strings.Contains(got, "state:") {
+		t.Fatalf("show =\n%s\nwant the body kept and no state written", got)
+	}
+}
+
 func TestConcurrentWritersInOneTreeAllCommit(t *testing.T) {
 	c := newRepo(t)
 	id := strings.TrimSpace(call(t, c, "", "capture", "-title", "a"))
