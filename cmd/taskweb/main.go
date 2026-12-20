@@ -1,7 +1,9 @@
-// Command taskweb は brainium の task と inbox を、読み取り専用の Web
-// ページで出す。リクエストごとにイベントログを読み直し、何も書かない。
+// Command taskweb は brainium の task と inbox を Web ページで出す。リク
+// エストごとにイベントログを読み直す。-tasklog を渡さなければ読み取り専
+// 用で、渡せば画面からの操作をその tasklog で書く。認証は無いので、届く
+// 相手を待ち受けるアドレスで絞る。
 //
-//	taskweb [-C DIR] [-addr HOST:PORT]
+//	taskweb [-C DIR] [-addr HOST:PORT] [-tasklog PATH]
 package main
 
 import (
@@ -17,11 +19,16 @@ import (
 func main() {
 	dir := flag.String("C", ".", "brainium のリポジトリ")
 	addr := flag.String("addr", "127.0.0.1:8080", "待ち受けるアドレス")
+	writer := flag.String("tasklog", "", "画面からの操作を書く tasklog のパス。空なら読み取り専用")
 	flag.Parse()
 	root, err := repo.Root(*dir)
 	if err != nil {
 		log.Fatal(err)
 	}
 	log.Printf("%s の task を http://%s で出す", root, *addr)
-	log.Fatal(http.ListenAndServe(*addr, taskweb.Handler(tasklog.Log{Root: root})))
+	var write taskweb.Writer
+	if *writer != "" {
+		write = taskweb.Tasklog(*writer, root)
+	}
+	log.Fatal(http.ListenAndServe(*addr, taskweb.Handler(tasklog.Log{Root: root}, write)))
 }

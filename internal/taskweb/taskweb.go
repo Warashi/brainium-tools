@@ -19,14 +19,19 @@ type detail struct {
 	ID, Title string
 	Fields    [][2]string
 	Body      template.HTML
+	// Actions は画面からできる操作。読み取り専用か、操作できない task
+	// なら nil。
+	Actions *actions
 }
 
 // Handler は l の task の一覧と 1 件ずつのページと、予定のページを出す。
-func Handler(l tasklog.Log) http.Handler {
-	return handler(l, time.Now)
+// write が nil なら読み取り専用で、あれば画面からの操作を write で実行
+// する。
+func Handler(l tasklog.Log, write Writer) http.Handler {
+	return handler(l, time.Now, write)
 }
 
-func handler(l tasklog.Log, now func() time.Time) http.Handler {
+func handler(l tasklog.Log, now func() time.Time, write Writer) http.Handler {
 	mux := http.NewServeMux()
 	load := func(w http.ResponseWriter) map[string]*tasklog.Task {
 		events, err := l.ReadAll()
@@ -55,7 +60,9 @@ func handler(l tasklog.Log, now func() time.Time) http.Handler {
 		if tasks == nil {
 			return
 		}
-		render(w, indexPage, buildBoard(tasks, now()))
+		b := buildBoard(tasks, now())
+		b.Write = write != nil
+		render(w, indexPage, b)
 	})
 	mux.HandleFunc("GET /agenda", agendaHandler(load, now))
 	mux.HandleFunc("GET /file/{path...}", func(w http.ResponseWriter, r *http.Request) {
@@ -80,9 +87,17 @@ func handler(l tasklog.Log, now func() time.Time) http.Handler {
 			}
 		}
 		slices.SortFunc(d.Fields, func(a, b [2]string) int { return cmp.Compare(a[0], b[0]) })
+		if write != nil {
+			d.Actions = newActions(t, now())
+		}
 		render(w, taskPage, d)
 	})
-	return mux
+	if write != nil {
+		addWrites(mux, load, write)
+	}
+	// 認証は無く、届くこと自体を資格とみなす。よそのページがブラウザに
+	// 書き込みを送らせるのだけ防ぐ。
+	return http.NewCrossOriginProtection().Handler(mux)
 }
 
 // resolver は id を、org ファイルの :ID: ならそのページへ、task ならそ
@@ -116,9 +131,10 @@ li{margin:.3rem 0}.state{font-weight:bold}.tag{color:light-dark(#666,#aaa);font-
 pre{white-space:pre-wrap}.note{color:light-dark(#a50,#e90)}
 code{background:light-dark(#f3f3f3,#333)}td{vertical-align:top}.body table td{border:1px solid light-dark(#ccc,#555);padding:0 .3rem}
 li.sel{background:light-dark(#eef,#234)}li>.detail{border-left:3px solid light-dark(#ccc,#555);padding-left:.6rem;margin:.3rem 0}
+.actions{margin:.4rem 0}.actions button,.actions select,.actions input{margin-right:.3rem}
 #keys th{text-align:left;padding-right:1rem;white-space:nowrap}</style></head><body>`
 
 var taskPage = template.Must(template.New("task").Parse(head + `
 <p><a href="/">一覧</a></p><h1>{{.Title}}</h1>
-<div class="detail"><table>{{range .Fields}}<tr><th>{{index . 0}}</th><td>{{index . 1}}</td></tr>{{end}}<tr><th>id</th><td>{{.ID}}</td></tr></table>
+<div class="detail">` + actionsTemplate + `<table>{{range .Fields}}<tr><th>{{index . 0}}</th><td>{{index . 1}}</td></tr>{{end}}<tr><th>id</th><td>{{.ID}}</td></tr></table>
 <div class="body">{{.Body}}</div></div></body></html>`))

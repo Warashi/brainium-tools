@@ -4,7 +4,9 @@
 // host に tailscaled を要らず、ローカルのポートも開けない。初回はログに出
 // る URL を開いてノードを登録する。
 //
-//	taskweb-tailnet [-C DIR] [-hostname NAME] [-state-dir DIR]
+// -tasklog を渡すと、tailnet に届く相手は誰でも画面から task を書ける。
+//
+//	taskweb-tailnet [-C DIR] [-hostname NAME] [-state-dir DIR] [-tasklog PATH]
 package main
 
 import (
@@ -23,6 +25,7 @@ func main() {
 	dir := flag.String("C", ".", "brainium のリポジトリ")
 	hostname := flag.String("hostname", "taskweb", "tailnet でのホスト名")
 	state := flag.String("state-dir", "", "ノードの鍵と状態を置くディレクトリ。空なら tsnet の既定")
+	writer := flag.String("tasklog", "", "画面からの操作を書く tasklog のパス。空なら読み取り専用")
 	flag.Parse()
 	root, err := repo.Root(*dir)
 	if err != nil {
@@ -42,7 +45,11 @@ func main() {
 	}
 	go func() { log.Fatal(http.Serve(httpLn, redirectToHTTPS(domain))) }()
 	log.Printf("%s の task を tailnet の https://%s/ で出す", root, domain)
-	log.Fatal(http.Serve(tlsLn, withHSTS(taskweb.Handler(tasklog.Log{Root: root}))))
+	var write taskweb.Writer
+	if *writer != "" {
+		write = taskweb.Tasklog(*writer, root)
+	}
+	log.Fatal(http.Serve(tlsLn, withHSTS(taskweb.Handler(tasklog.Log{Root: root}, write))))
 }
 
 // redirectToHTTPS は、短い名前や http で来たリクエストを、証明書の名前

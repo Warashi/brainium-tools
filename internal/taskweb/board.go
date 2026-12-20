@@ -41,6 +41,8 @@ type board struct {
 	Lists   []section
 	// Later は SCHEDULED が明日以降の task。その日まで他の欄に出さない。
 	Later []row
+	// Write なら capture の入力を出す。
+	Write bool
 }
 
 // buildBoard は task を欄に分ける。予定の欄は日付で引くので他の欄と重
@@ -101,8 +103,8 @@ const rowTemplates = `{{define "row"}}<li>{{if .Note}}<span class="note">{{.Note
 {{end}}{{define "rows"}}<ul>
 {{range .}}{{template "row" .}}{{end}}</ul>{{end}}`
 
-var indexPage = template.Must(template.New("index").Parse(head + rowTemplates + itemTemplate + keysScript + `
-<p><a href="/agenda">予定</a> <span class="tag">? でキー操作</span></p>
+var indexPage = template.Must(template.New("index").Parse(head + rowTemplates + itemTemplate + `
+<p><a href="/agenda">予定</a> <span class="tag">? でキー操作</span></p>` + captureTemplate + `
 {{if or .Overdue .Today}}<h2>期限切れ・今日</h2><ul>
 {{range .Overdue}}{{template "item" .}}{{end}}{{range .Today}}{{template "item" .}}{{end}}</ul>{{end}}
 {{if .Handoff}}<h2>手作業待ち ({{len .Handoff}})</h2>{{template "rows" .Handoff}}{{end}}
@@ -111,4 +113,4 @@ var indexPage = template.Must(template.New("index").Parse(head + rowTemplates + 
 {{range .Lists}}{{if .Collapsed}}<details><summary>{{.List}} ({{len .Rows}})</summary>{{template "rows" .Rows}}</details>
 {{else}}<h2>{{.List}} ({{len .Rows}})</h2>{{template "rows" .Rows}}
 {{end}}{{end}}{{if .Later}}<details><summary>先送り ({{len .Later}})</summary>{{template "rows" .Later}}</details>
-{{end}}</body></html>`))
+{{end}}` + keysScript + `</body></html>`))

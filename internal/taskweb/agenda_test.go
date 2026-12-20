@@ -90,7 +90,7 @@ func TestAgendaPageLinksTasksAndIsLinkedFromTheIndex(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	h := handler(l, func() time.Time { return monday })
+	h := handler(l, func() time.Time { return monday }, nil)
 	get := func(path string) (int, string) {
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))

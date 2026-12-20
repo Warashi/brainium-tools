@@ -34,7 +34,7 @@ func TestPagesListTasksAndShowOne(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	h := Handler(l)
+	h := Handler(l, nil)
 	get := func(path string) (int, string) {
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))

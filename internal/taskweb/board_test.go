@@ -38,7 +38,7 @@ func TestIndexPutsWhatNeedsTheUserFirst(t *testing.T) {
 		t.Fatal(err)
 	}
 	rec := httptest.NewRecorder()
-	handler(l, func() time.Time { return now }).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+	handler(l, func() time.Time { return now }, nil).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
 	body := rec.Body.String()
 	at := 0
 	for _, want := range []string{
