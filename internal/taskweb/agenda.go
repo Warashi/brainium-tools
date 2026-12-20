@@ -58,7 +58,7 @@ func buildAgenda(tasks map[string]*tasklog.Task, now time.Time) agendaPage {
 		byDate[page.Days[i].Date] = &page.Days[i]
 	}
 	for _, t := range tasks {
-		if s := t.Fields["state"]; strings.HasPrefix(t.ID, tasklog.ReservedPrefix) || s != "TODO" && s != "WIP" {
+		if strings.HasPrefix(t.ID, tasklog.ReservedPrefix) || !isOpen(t) {
 			continue
 		}
 		for _, k := range []string{"scheduled", "deadline"} {
@@ -154,10 +154,12 @@ func agendaHandler(load func(http.ResponseWriter) map[string]*tasklog.Task, now 
 	}
 }
 
-var agendaTemplate = template.Must(template.New("agenda").Parse(head + `
+const itemTemplate = `{{define "item"}}<li>{{if .Time}}{{.Time}} {{end}}<span class="note">{{.Note}}</span> {{if .State}}<span class="state">{{.State}}</span> {{end}}{{if .Priority}}[#{{.Priority}}] {{end}}<a href="/task/{{.ID}}">{{.Title}}</a> <span class="tag">{{.List}}</span>{{range .Tags}} <span class="tag">:{{.}}:</span>{{end}}</li>
+{{end}}`
+
+var agendaTemplate = template.Must(template.New("agenda").Parse(head + itemTemplate + `
 <p><a href="/">一覧</a></p><h1>予定</h1>
-{{define "item"}}<li>{{if .Time}}{{.Time}} {{end}}<span class="note">{{.Note}}</span> {{if .State}}<span class="state">{{.State}}</span> {{end}}{{if .Priority}}[#{{.Priority}}] {{end}}<a href="/task/{{.ID}}">{{.Title}}</a> <span class="tag">{{.List}}</span>{{range .Tags}} <span class="tag">:{{.}}:</span>{{end}}</li>
-{{end}}{{if .Overdue}}<h2>期限切れ ({{len .Overdue}})</h2><ul>
+{{if .Overdue}}<h2>期限切れ ({{len .Overdue}})</h2><ul>
 {{range .Overdue}}{{template "item" .}}{{end}}</ul>{{end}}
 {{range .Days}}<h2>{{.Label}}</h2>{{if .Items}}<ul>
 {{range .Items}}{{template "item" .}}{{end}}</ul>{{end}}{{end}}</body></html>`))

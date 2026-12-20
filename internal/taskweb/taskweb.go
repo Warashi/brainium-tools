@@ -13,22 +13,7 @@ import (
 
 	"github.com/Warashi/brainium-tools/internal/orghtml"
 	"github.com/Warashi/brainium-tools/internal/tasklog"
-	"github.com/Warashi/brainium-tools/internal/taskorg"
-	"github.com/Warashi/brainium-tools/internal/taskpick"
 )
-
-// lists は一覧に出す list の順。
-var lists = []string{"Next", "Waiting", "Someday", "inbox"}
-
-type row struct {
-	ID, State, Priority, Title string
-	Tags                       []string
-}
-
-type section struct {
-	List string
-	Rows []row
-}
 
 type detail struct {
 	ID, Title string
@@ -70,16 +55,7 @@ func handler(l tasklog.Log, now func() time.Time) http.Handler {
 		if tasks == nil {
 			return
 		}
-		var sections []section
-		for _, list := range lists {
-			s := section{List: list}
-			for _, t := range taskpick.In(tasks, list) {
-				f := t.Fields
-				s.Rows = append(s.Rows, row{ID: t.ID, State: f["state"], Priority: f["priority"], Title: f["title"], Tags: taskorg.Tags(t)})
-			}
-			sections = append(sections, s)
-		}
-		render(w, indexPage, sections)
+		render(w, indexPage, buildBoard(tasks, now()))
 	})
 	mux.HandleFunc("GET /agenda", agendaHandler(load, now))
 	mux.HandleFunc("GET /file/{path...}", func(w http.ResponseWriter, r *http.Request) {
@@ -138,12 +114,6 @@ const head = `<!doctype html><html lang="ja"><head><meta charset="utf-8">
 li{margin:.3rem 0}.state{font-weight:bold}.tag{color:#666;font-size:.85em}
 pre{white-space:pre-wrap}.note{color:#a50}
 code{background:#f3f3f3}td{vertical-align:top}.body table td{border:1px solid #ccc;padding:0 .3rem}</style></head><body>`
-
-var indexPage = template.Must(template.New("index").Parse(head + `
-<p><a href="/agenda">予定</a></p>
-{{range .}}<h2>{{.List}} ({{len .Rows}})</h2><ul>
-{{range .Rows}}<li>{{if .State}}<span class="state">{{.State}}</span> {{end}}{{if .Priority}}[#{{.Priority}}] {{end}}<a href="/task/{{.ID}}">{{.Title}}</a>{{range .Tags}} <span class="tag">:{{.}}:</span>{{end}}</li>
-{{end}}</ul>{{end}}</body></html>`))
 
 var taskPage = template.Must(template.New("task").Parse(head + `
 <p><a href="/">一覧</a></p><h1>{{.Title}}</h1>
