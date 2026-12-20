@@ -3,16 +3,12 @@ package orgedit
 import (
 	"fmt"
 	"path"
-	"regexp"
 	"strings"
 	"time"
 
 	"github.com/Warashi/brainium-tools/internal/org"
 	"github.com/Warashi/brainium-tools/internal/orglint"
 )
-
-// capturedRe は :CAPTURED: の値から日付と時刻を取り出す。
-var capturedRe = regexp.MustCompile(`^\[(\d{4}-\d{2}-\d{2}) [^ \]]+(?: (\d{2}:\d{2}))?\]$`)
 
 // JournalText は深さ 1 の subtree text を、captured(:CAPTURED: の値)の
 // 日付のデイリーノート journal/<YYYY>/<YYYY-MM-DD>.org へ差し込む。デイ
@@ -64,15 +60,15 @@ func journalHeader(id, created string, date time.Time) string {
 }
 
 func capturedTime(captured string) (time.Time, error) {
-	m := capturedRe.FindStringSubmatch(captured)
-	if m == nil {
+	ts, ok := org.ParseTimestamp(captured)
+	if !ok {
 		return time.Time{}, fmt.Errorf(":CAPTURED: %q が [YYYY-MM-DD Day HH:MM] の形でない", captured)
 	}
-	hm := m[2]
+	hm, _ := ts.Clock()
 	if hm == "" {
 		hm = "00:00"
 	}
-	return time.Parse("2006-01-02 15:04", m[1]+" "+hm)
+	return time.Parse("2006-01-02 15:04", ts.Date+" "+hm)
 }
 
 // laterEntry は深さ 1 の見出しのうち、:CAPTURED: が date より後で :ID:

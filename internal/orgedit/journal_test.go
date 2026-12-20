@@ -43,6 +43,37 @@ const newCapture = `* 新しい capture
 
 `
 
+func TestJournalPathReadsCapturedAsAnOrgTimestamp(t *testing.T) {
+	for captured, want := range map[string]string{
+		"[2026-11-16 Mon 20:26]":             "journal/2026/2026-11-16.org",
+		"[2026-11-16 Mon]":                   "journal/2026/2026-11-16.org",
+		"[2026-11-16]":                       "journal/2026/2026-11-16.org",
+		"[2026-11-16 Mon 9:05]":              "journal/2026/2026-11-16.org",
+		"2026-11-16":                         "",
+		"[2026-13-01 Mon]":                   "",
+		"[2026-11-16 Mon]--[2026-11-17 Tue]": "",
+	} {
+		got, err := JournalPath(captured)
+		if got != want || (err == nil) != (want != "") {
+			t.Errorf("JournalPath(%q) = %q, %v, want %q", captured, got, err, want)
+		}
+	}
+}
+
+func TestCapturedTimeOrdersByTheStartTime(t *testing.T) {
+	for captured, want := range map[string]string{
+		"[2026-11-16 Mon 20:26]":      "2026-11-16 20:26",
+		"[2026-11-16 Mon 9:05]":       "2026-11-16 09:05",
+		"[2026-11-16 Mon 9:05-10:00]": "2026-11-16 09:05",
+		"[2026-11-16 Mon]":            "2026-11-16 00:00",
+	} {
+		got, err := capturedTime(captured)
+		if err != nil || got.Format("2006-01-02 15:04") != want {
+			t.Errorf("capturedTime(%q) = %v, %v, want %s", captured, got, err, want)
+		}
+	}
+}
+
 func TestJournalTextKeepsTheDailyNoteInCapturedOrder(t *testing.T) {
 	early, late, _ := strings.Cut(journal1116, "* 夜の作業\n")
 	late = "* 夜の作業\n" + late
