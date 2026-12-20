@@ -46,7 +46,7 @@ func TestParseMatchesOrgElement(t *testing.T) {
 				t.Fatal(err)
 			}
 			source := string(data)
-			got := toDiffNode(Parse(source), runeOffsets(source))
+			got := toDiffNode(source, Parse(source), runeOffsets(source))
 			if diff := firstDiff(got, want[file], got.Type); diff != "" {
 				t.Error(diff)
 			}
@@ -130,13 +130,13 @@ func runeOffsets(source string) []int {
 	return offsets
 }
 
-func toDiffNode(n *Node, offsets []int) diffNode {
+func toDiffNode(source string, n *Node, offsets []int) diffNode {
 	d := diffNode{
 		Type:      string(n.Type),
 		Begin:     offsets[n.Begin],
 		End:       offsets[n.End],
 		PostBlank: n.PostBlank,
-		Attrs:     attributes(n),
+		Attrs:     attributes(source, n),
 		Secondary: []diffNode{},
 		Children:  []diffNode{},
 	}
@@ -145,20 +145,21 @@ func toDiffNode(n *Node, offsets []int) diffNode {
 		d.ContentsBegin, d.ContentsEnd = &b, &e
 	}
 	for _, c := range n.Secondary {
-		d.Secondary = append(d.Secondary, toDiffNode(c, offsets))
+		d.Secondary = append(d.Secondary, toDiffNode(source, c, offsets))
 	}
 	for _, c := range n.Children {
-		d.Children = append(d.Children, toDiffNode(c, offsets))
+		d.Children = append(d.Children, toDiffNode(source, c, offsets))
 	}
 	return d
 }
 
 // attributes は org-element.el の org-diff--attributes と同じ属性を取り
 // 出す。
-func attributes(n *Node) map[string]string {
+func attributes(source string, n *Node) map[string]string {
 	switch n.Type {
 	case TypeHeadline:
-		return map[string]string{"level": strconv.Itoa(n.Level)}
+		tags := strings.TrimSuffix(strings.TrimPrefix(source[n.TagsBegin:n.TagsEnd], ":"), ":")
+		return map[string]string{"level": strconv.Itoa(n.Level), "tags": tags}
 	case TypeItem:
 		return map[string]string{"bullet": n.Bullet}
 	case TypeLink:

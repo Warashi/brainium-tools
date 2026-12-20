@@ -13,7 +13,7 @@
 (setq org-element-use-cache nil)
 
 (defconst org-diff--attributes
-  '((headline :level)
+  '((headline :level :tags)
     (item :bullet)
     (link :type :path)
     (node-property :key :value)
@@ -23,10 +23,12 @@
 (defun org-diff--pos (pos)
   (and pos (1- pos)))
 
-;; 属性は Go 側で文字列の map として読むので、数値も文字列にして出す
+;; 属性は Go 側で文字列の map として読むので、数値は文字列にし、文字列
+;; のリスト(tag)は : でつないで出す
 (defun org-diff--attr (value)
   (cond ((null value) :null)
         ((numberp value) (number-to-string value))
+        ((consp value) (mapconcat #'identity value ":"))
         (t value)))
 
 (defun org-diff--attrs (node)

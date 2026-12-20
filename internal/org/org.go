@@ -46,6 +46,9 @@ type Node struct {
 	PostBlank     int
 	// Level は headline の深さ。
 	Level int
+	// TagsBegin と TagsEnd は headline の tag の並び(:a:b:)の範囲。tag が
+	// 無ければ等しい。
+	TagsBegin, TagsEnd int
 	// Key と Value は node-property と keyword のキーと値。keyword の Key
 	// は org-element と同じく大文字にする。
 	Key, Value string

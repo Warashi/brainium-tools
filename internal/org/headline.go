@@ -32,13 +32,21 @@ func PropertyID(drawer *Node) string {
 	return id
 }
 
+// tagClass は tag に使える文字の、正規表現の文字クラスの中身。
+var tagClass = alnumClass() + `_@#%`
+
+// IsTag は s が tag 1 つの名前として書けるかを返す。
+func IsTag(s string) bool { return tagRe.MatchString(s) }
+
 var (
 	// priorityRe は org-priority-regexp。org は見出しの TODO キーワードの
 	// 後から looking-at で探すが、先頭の .*? のために行のどこにあっても
 	// 当たり、title はその後ろから始まる。
 	priorityRe = regexp.MustCompile(`\[#(?:[A-Z]|[0-9]|[1-5][0-9]|6[0-4])\] ?`)
 	// tagGroupRe は org-tag-group-re。
-	tagGroupRe = regexp.MustCompile(`[ \t]+:[` + alnumClass() + `_@#%:]+:[ \t]*$`)
+	tagGroupRe = regexp.MustCompile(`[ \t]+(:[` + tagClass + `:]+:)[ \t]*$`)
+	// tagRe は org-tag-re が当たる tag 1 つ。
+	tagRe = regexp.MustCompile(`^[` + tagClass + `]+$`)
 	// todoNameRe は TODO キーワードの定義の語から高速選択キーと記録の
 	// 指定を除く(org-set-regexps-and-options)。
 	todoNameRe = regexp.MustCompile(`^(.*?)(?:\(([^!@/])?.*?\))?$`)
@@ -91,8 +99,8 @@ func todoKeywords(root *Node) []string {
 	return names
 }
 
-// titleRange は headline の title の object を解析する範囲を返す
-// (org-element--headline-parse-title)。
+// titleRange は headline の title の object を解析する範囲を返し、tag の
+// 範囲を n に入れる(org-element--headline-parse-title)。
 func (p *parser) titleRange(n *Node, todo []string) (int, int) {
 	lineEnd := n.Begin + len(p.line(n.Begin))
 	skip := func(pos int) int {
@@ -127,8 +135,9 @@ func (p *parser) titleRange(n *Node, todo []string) (int, int) {
 		pos--
 	}
 	titleEnd := lineEnd
-	if m := tagGroupRe.FindStringIndex(p.src[pos:lineEnd]); m != nil {
+	if m := tagGroupRe.FindStringSubmatchIndex(p.src[pos:lineEnd]); m != nil {
 		titleEnd = pos + m[0]
+		n.TagsBegin, n.TagsEnd = pos+m[2], pos+m[3]
 	}
 	for titleEnd > n.Begin && (p.src[titleEnd-1] == ' ' || p.src[titleEnd-1] == '\t') {
 		titleEnd--
