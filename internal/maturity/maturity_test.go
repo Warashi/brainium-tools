@@ -66,6 +66,7 @@ func TestCheck(t *testing.T) {
 		{"語彙に無い STATUS", ":STATUS:   wip\n", []string{"draft / stable / deprecated"}},
 		{"検証日の無い stable", ":STATUS:   stable\n", []string{"stable には :VERIFIED:"}},
 		{"日付として読めない VERIFIED", ":STATUS:   stable\n:VERIFIED: 2026-09-26\n", []string{":VERIFIED: が"}},
+		{"括弧の種類が合わない VERIFIED", ":STATUS:   stable\n:VERIFIED: [2026-09-26 Sat>\n", []string{":VERIFIED: が"}},
 		{"日付として読めない STALE_AFTER", ":STATUS:   draft\n:STALE_AFTER: [2026-13-01]\n", []string{":STALE_AFTER: が"}},
 	}
 	for _, tt := range tests {

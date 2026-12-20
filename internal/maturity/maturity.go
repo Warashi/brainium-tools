@@ -5,7 +5,6 @@ package maturity
 
 import (
 	"fmt"
-	"regexp"
 	"strings"
 	"time"
 
@@ -25,9 +24,6 @@ type Props struct {
 	Verified   Property
 	StaleAfter Property
 }
-
-// dateRe は org のタイムスタンプ。曜日と時刻は省略を許す。
-var dateRe = regexp.MustCompile(`^[\[<](\d{4}-\d{2}-\d{2})(?: [^\]>\d][^\]>]*?)?(?: \d{1,2}:\d{2})?[\]>]$`)
 
 // Parse はファイル先頭の PROPERTIES ドロワーだけを読む。見出しに付いた
 // ドロワーはノート全体の成熟度ではないので見ない。
@@ -108,10 +104,10 @@ func Pending(p Props, today time.Time) []string {
 }
 
 func parseDate(v string) (time.Time, bool) {
-	m := dateRe.FindStringSubmatch(v)
-	if m == nil {
+	ts, ok := org.ParseTimestamp(v)
+	if !ok {
 		return time.Time{}, false
 	}
-	d, err := time.Parse("2006-01-02", m[1])
+	d, err := time.Parse("2006-01-02", ts.Date)
 	return d, err == nil
 }
