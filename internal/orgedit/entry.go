@@ -74,15 +74,6 @@ func Find(f *Files, id string) (*Entry, error) {
 	return nil, fmt.Errorf("ID %s の見出しが複数ある: %s", id, strings.Join(where, ", "))
 }
 
-// FindIn は src の中から :ID: が id の見出しを 1 つ探す。
-func FindIn(root *org.Node, id string) (*org.Node, error) {
-	hs := headlinesWithID(root, id)
-	if len(hs) != 1 {
-		return nil, fmt.Errorf("ID %s の見出しが %d 個ある", id, len(hs))
-	}
-	return hs[0], nil
-}
-
 func headlinesWithID(root *org.Node, id string) []*org.Node {
 	var hs []*org.Node
 	walkHeadlines(root, func(h *org.Node) {

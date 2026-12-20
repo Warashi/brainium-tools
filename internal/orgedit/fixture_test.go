@@ -1,6 +1,7 @@
 package orgedit
 
-// tasksOrg は brainium の tasks.org を縮めた差分テストの入力。
+// tasksOrg は、タグ・計画行・LOGBOOK・子の見出しを持つ見出しを並べた差
+// 分テストの入力。
 const tasksOrg = `:PROPERTIES:
 :ID:       file-tasks
 :END:
@@ -61,30 +62,3 @@ CLOSED: [2026-11-13 Fri 06:17]
 :PROPERTIES:
 :ID:       t-last
 :END:`
-
-// inboxOrg は brainium の inbox.org を縮めた差分テストの入力。
-const inboxOrg = `:PROPERTIES:
-:ID:       file-inbox
-:END:
-#+title: Inbox
-
-# org-capture の投入先。
-
-* 新しい capture
-:PROPERTIES:
-:ID:       c-new
-:CAPTURED: [2026-11-16 Mon 20:26]
-:END:
-
-本文 1
-
-** 子の見出し :tag:
-
-* 古い capture
-:PROPERTIES:
-:ID:       c-old
-:CAPTURED: [2026-11-13 Fri 06:22]
-:END:
-
-本文 2
-`

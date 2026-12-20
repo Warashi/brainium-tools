@@ -3,6 +3,7 @@ package orgedit
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -29,85 +30,48 @@ const journal1116 = `:PROPERTIES:
 夜。
 `
 
-func TestJournalMatchesEmacs(t *testing.T) {
-	files := map[string]string{"inbox.org": inboxOrg, "journal/2026/2026-11-16.org": journal1116}
-	earlyOnly := map[string]string{"inbox.org": inboxOrg, "journal/2026/2026-11-16.org": journal1116[:len(journal1116)-len("* 夜の作業\n:PROPERTIES:\n:ID:       j-late\n:CAPTURED: [2026-11-16 Mon 22:00]\n:END:\n\n夜。\n")]}
-	runEmacsCases(t, []emacsCase{
-		{
-			name:  "後の capture の手前に移す",
-			files: files,
-			run: func(root string, env Env) error {
-				_, err := Journal(root, env, "c-new")
-				return err
-			},
-			elisp: `(edit-move-before "inbox.org" "c-new" "journal/2026/2026-11-16.org" "j-late")`,
-		},
-		{
-			name:  "後の capture が無ければ末尾に移す",
-			files: earlyOnly,
-			run: func(root string, env Env) error {
-				_, err := Journal(root, env, "c-new")
-				return err
-			},
-			elisp: `(edit-refile "inbox.org" "c-new" "journal/2026/2026-11-16.org")`,
-		},
-	})
-}
+// newCapture は 20:26 の capture。journal1116 の朝と夜の間に入る。
+const newCapture = `* 新しい capture
+:PROPERTIES:
+:ID:       c-new
+:CAPTURED: [2026-11-16 Mon 20:26]
+:END:
 
-func TestJournalCreatesTheDailyNote(t *testing.T) {
-	home := t.TempDir()
-	root := writeRepo(t, home, map[string]string{"inbox.org": inboxOrg})
-	changed, err := Journal(root, testEnv(home), "c-old")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(changed) != 2 || changed[0] != "journal/2026/2026-11-13.org" || changed[1] != "inbox.org" {
-		t.Errorf("changed = %v", changed)
-	}
-	got := readRepo(t, root)
-	want := ":PROPERTIES:\n:ID:       " + testIDs[0] + "\n:CREATED:  [2026-11-13 Fri 06:22]\n:END:\n#+title: 2026-11-13\n\n" +
-		"* 古い capture\n:PROPERTIES:\n:ID:       c-old\n:CAPTURED: [2026-11-13 Fri 06:22]\n:END:\n\n本文 2\n"
-	if got["journal/2026/2026-11-13.org"] != want {
-		t.Errorf("journal:\n%s", lineDiff(got["journal/2026/2026-11-13.org"], want))
-	}
-	if contains(got["inbox.org"], "c-old") {
-		t.Error("inbox.org に capture が残っている")
-	}
-}
+本文 1
 
-func TestJournalTextPlacesASubtreeWhereJournalWouldMoveIt(t *testing.T) {
-	for _, journal := range []string{journal1116, ""} {
-		files := map[string]string{"inbox.org": inboxOrg}
-		if journal != "" {
-			files["journal/2026/2026-11-16.org"] = journal
-		}
-		home := t.TempDir()
-		moved := writeRepo(t, home, files)
-		entries, err := ListAll(moved, []string{"inbox.org"})
-		if err != nil {
-			t.Fatal(err)
-		}
-		var text, captured string
-		for _, e := range entries {
-			if e.ID == "c-new" {
-				text, captured = e.Text, e.Props["CAPTURED"]
+** 子の見出し :tag:
+
+`
+
+func TestJournalTextKeepsTheDailyNoteInCapturedOrder(t *testing.T) {
+	early, late, _ := strings.Cut(journal1116, "* 夜の作業\n")
+	late = "* 夜の作業\n" + late
+	header := ":PROPERTIES:\n:ID:       " + testIDs[0] + "\n:CREATED:  [2026-11-16 Mon 20:26]\n:END:\n#+title: 2026-11-16\n\n"
+	for _, c := range []struct {
+		name, journal, want string
+	}{
+		{"後の capture の手前に置く", journal1116, early + newCapture + late},
+		{"後の capture が無ければ末尾に置く", early, early + newCapture},
+		{"デイリーノートが無ければ作る", "", header + newCapture},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			const path = "journal/2026/2026-11-16.org"
+			files := map[string]string{}
+			if c.journal != "" {
+				files[path] = c.journal
 			}
-		}
-		if _, err := Journal(moved, testEnv(home), "c-new"); err != nil {
-			t.Fatal(err)
-		}
-		placed := writeRepo(t, t.TempDir(), files)
-		changed, err := JournalText(placed, testEnv(home), text, captured)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if len(changed) != 1 {
-			t.Fatalf("changed = %v, want only the daily note", changed)
-		}
-		want, _ := os.ReadFile(filepath.Join(moved, changed[0]))
-		got, _ := os.ReadFile(filepath.Join(placed, changed[0]))
-		if string(got) != string(want) {
-			t.Errorf("journal %v:\ngot\n%s\nwant\n%s", journal != "", got, want)
-		}
+			root := writeRepo(t, t.TempDir(), files)
+			changed, err := JournalText(root, testEnv(), newCapture, "[2026-11-16 Mon 20:26]")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(changed) != 1 || changed[0] != path {
+				t.Fatalf("changed = %v", changed)
+			}
+			got, _ := os.ReadFile(filepath.Join(root, path))
+			if string(got) != c.want {
+				t.Errorf("デイリーノート:\n%s", lineDiff(string(got), c.want))
+			}
+		})
 	}
 }

@@ -13,9 +13,9 @@ org-mode で書いた個人の知識リポジトリ(brainium 形式)を扱う Go
   うが安い部分を畳み、出力は `-max-bytes` に収まるまで削る
 - `notestatus` — 精錬待ち(`draft` と `:STALE_AFTER:` 超過)のノートの列挙
 - `notesearch-eval` — 評価クエリ集で `notesearch` のランキングを測る
-- `orgedit` — capture・プロパティ・TODO 状態・移動・archive などの編集を、
-  Emacs の org の操作と同じ結果になるように行う。agent が見出しやドロワ
-  ーを手で書く代わりに使う
+- `orgedit` — 見出しのプロパティとタグの編集を、Emacs の org の操作と同
+  じ結果になるように行う。agent が見出しやドロワーを手で書く代わりに使
+  う
 - `tasklog` — task と inbox を `tasks/events/` のイベントログで読み書き
   し、first-step が次に一手を切り出す task を選ぶ
 - `taskweb` — task と inbox の一覧と、期限切れと今日から 7 日の
@@ -97,18 +97,10 @@ text と tree は、ヒットしたノートとリンクでつながる `notes/`
 
 ```console
 $ orgedit help
-$ orgedit list                     # ID を持つ見出しの一覧
-$ orgedit capture -title '見出し' < body.txt   # 1 行目に新しい ID
-$ orgedit set-property -now <ID> WORKING
+$ orgedit set-property <ID> STATUS stable
+$ orgedit set-property -now <ID> WORKING   # 値の代わりに今の時刻
 $ orgedit delete-property <ID> WORKING
-$ orgedit todo <ID> DONE
-$ orgedit set-tags <ID> handoff weekend
-$ orgedit priority <ID> A          # -none で外す
-$ orgedit schedule <ID> 2026-11-18 09:00-10:00   # 時刻は省略可。-none で外す
-$ orgedit move <ID> -parent <節の ID> -first   # 節の先頭へ
-$ orgedit move <ID> -before <兄弟の ID>
-$ orgedit journal <capture の ID>   # :CAPTURED: の日のデイリーノートへ
-$ orgedit archive <ID>             # <ファイル>_archive の末尾へ
+$ orgedit set-tags <ID> handoff weekend    # タグが無ければ外す
 ```
 
 見出しは `:ID:` で指し、書き換えたファイルをリポジトリルートからの相対
@@ -116,12 +108,7 @@ $ orgedit archive <ID>             # <ファイル>_archive の末尾へ
 は `orgedit -C <dir> ...` で指す。git には触らない。読んでから書くまでの間に他の書き
 手がファイルを変えていたら、読み直してかけ直す。各操作が Emacs の org
 と同じ結果になることは、`internal/orgedit` の差分テストが batch の Emacs
-と突き合わせて確かめる。
-
-archive は Emacs と同じく、`ARCHIVE_FILE` に開いたファイルのパスを
-home を `~` と略して書く。本人の Emacs と別のパスで開くコンテナなどで
-は、`ORGEDIT_ARCHIVE_FILE_ROOT` に本人の環境のリポジトリルート(例:
-`~/ghq/github.com/<owner>/<repo>`)を渡す。
+と突き合わせて確かめる。task と inbox は `tasklog` で書く。
 
 ## tasklog
 

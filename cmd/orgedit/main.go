@@ -33,22 +33,13 @@ type command struct {
 type context struct {
 	root string
 	env  orgedit.Env
-	in   io.Reader
 	out  io.Writer
 }
 
 var commands = map[string]command{
 	"set-property":    setPropertyCommand,
 	"delete-property": deletePropertyCommand,
-	"todo":            todoCommand,
-	"list":            listCommand,
-	"move":            moveCommand,
-	"capture":         captureCommand,
-	"journal":         journalCommand,
-	"archive":         archiveCommand,
 	"set-tags":        setTagsCommand,
-	"priority":        priorityCommand,
-	"schedule":        scheduleCommand,
 }
 
 func main() {
@@ -73,7 +64,7 @@ func run(args []string) error {
 	if err != nil {
 		return err
 	}
-	c := &context{root: root, env: orgedit.DefaultEnv(), in: os.Stdin, out: os.Stdout}
+	c := &context{root: root, env: orgedit.DefaultEnv(), out: os.Stdout}
 	return execute(c, args)
 }
 

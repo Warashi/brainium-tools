@@ -14,56 +14,11 @@ import (
 // capturedRe は :CAPTURED: の値から日付と時刻を取り出す。
 var capturedRe = regexp.MustCompile(`^\[(\d{4}-\d{2}-\d{2}) [^ \]]+(?: (\d{2}:\d{2}))?\]$`)
 
-// Journal は :ID: が id の capture を、:CAPTURED: の日付のデイリーノート
-// journal/<YYYY>/<YYYY-MM-DD>.org へ移す。ID と :CAPTURED: は引き継ぐ。
-// デイリーノートが無ければ、新しい :ID: と、:CREATED: にその capture の
-// :CAPTURED: を入れて作る。
-//
-// デイリーノートの中は :CAPTURED: の順に保つ。後の capture があればその
-// 手前に移し(Destination.BeforeID)、無ければ末尾に移す
-// (Destination.File)。
-func Journal(root string, env Env, id string) ([]string, error) {
-	newID := env.NewID()
-	return Update(root, func(f *Files) error {
-		e, err := Find(f, id)
-		if err != nil {
-			return err
-		}
-		if e.Headline.Level != 1 {
-			return fmt.Errorf("ID %s は深さ 1 の見出しではない", id)
-		}
-		captured, ok := property(e.Headline, "CAPTURED")
-		if !ok {
-			return fmt.Errorf("ID %s に :CAPTURED: が無い", id)
-		}
-		date, err := capturedTime(captured)
-		if err != nil {
-			return err
-		}
-		file := journalPath(date)
-		if file == e.Path {
-			return fmt.Errorf("ID %s は既に %s にある", id, file)
-		}
-		src, ok, err := f.Read(file)
-		if err != nil {
-			return err
-		}
-		if !ok {
-			src = journalHeader(newID, captured, date)
-			f.Write(file, src)
-		}
-		dst := Destination{File: file}
-		if later := laterEntry(org.Parse(src), date); later != nil {
-			id, _ := property(later, "ID")
-			dst = Destination{BeforeID: strings.TrimSpace(id)}
-		}
-		return move(f, id, dst)
-	})
-}
-
 // JournalText は深さ 1 の subtree text を、captured(:CAPTURED: の値)の
-// 日付のデイリーノートへ、Journal と同じ位置に差し込む。デイリーノート
-// が無ければ Journal と同じく作る。本文は orglint と同じ幅で折り返す。
+// 日付のデイリーノート journal/<YYYY>/<YYYY-MM-DD>.org へ差し込む。デイ
+// リーノートの中は :CAPTURED: の順に保つ。後の capture があればその手前
+// に、無ければ末尾に置く。デイリーノートが無ければ、新しい :ID: と、
+// :CREATED: に captured を入れて作る。本文は orglint と同じ幅で折り返す。
 func JournalText(root string, env Env, text, captured string) ([]string, error) {
 	newID := env.NewID()
 	date, err := capturedTime(captured)
@@ -140,4 +95,23 @@ func laterEntry(root *org.Node, date time.Time) *org.Node {
 		}
 	}
 	return nil
+}
+
+// insertSubtree は org-paste-subtree と同じく、pos に text を貼る。pos が
+// 改行で終わらない最終行の末尾なら、先に改行を足す。
+func insertSubtree(src string, pos int, text string) string {
+	if pos == len(src) && src != "" && !strings.HasSuffix(src, "\n") {
+		return src + "\n" + text
+	}
+	return src[:pos] + text + src[pos:]
+}
+
+// alignFirstHeading は org-refile が貼った後にするのと同じく、先頭の見
+// 出しのタグを揃え直す。
+func alignFirstHeading(text string) string {
+	end := strings.IndexByte(text, '\n')
+	if end < 0 {
+		end = len(text)
+	}
+	return realignTags(text[:end]) + text[end:]
 }

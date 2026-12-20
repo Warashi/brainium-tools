@@ -81,16 +81,6 @@ func planning(h *org.Node) *org.Node {
 	return nil
 }
 
-// endOfMetaData は org-end-of-meta-data と同じく、見出しの行・計画行・
-// PROPERTIES ドロワーの後ろの位置を返す。
-func endOfMetaData(src string, h *org.Node) int {
-	pos := afterPlanning(src, h)
-	if d := org.HeadlineProperties(h); d != nil {
-		pos = lineEnd(src, drawerEndLine(src, d))
-	}
-	return pos
-}
-
 // insertLines は pos に改行で終わる lines を差し込む。pos が改行で終わ
 // らない最終行の末尾なら、先に改行を足す。
 func insertLines(src string, pos int, lines string) string {
@@ -106,4 +96,14 @@ func lineEnd(src string, pos int) int {
 		return pos + i + 1
 	}
 	return len(src)
+}
+
+// lineBounds は pos を含む行の先頭と、改行を除いた終わりを返す。
+func lineBounds(src string, pos int) (int, int) {
+	start := strings.LastIndexByte(src[:pos], '\n') + 1
+	end := lineEnd(src, pos)
+	if end > start && src[end-1] == '\n' {
+		end--
+	}
+	return start, end
 }

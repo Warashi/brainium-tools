@@ -18,12 +18,11 @@ var testNow = time.Date(2026, 11, 16, 21, 8, 0, 0, time.UTC)
 // testIDs は差分テストで新しく振る ID の列。
 var testIDs = []string{"11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222"}
 
-func testEnv(home string) Env {
+func testEnv() Env {
 	ids := append([]string(nil), testIDs...)
 	return Env{
 		Now:   testNow,
 		NewID: func() string { id := ids[0]; ids = ids[1:]; return id },
-		Home:  home,
 	}
 }
 
@@ -61,8 +60,6 @@ func runEmacsCases(t *testing.T, cases []emacsCase) {
 	emacs := lookEmacs(t)
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			// archive の見出しは開いたファイルのパスを書くので、Emacs と Go
-			// を同じ home で順に走らせる
 			home := asciiTempDir(t)
 			want := runEmacsCase(t, emacs, home, c)
 			if err := os.RemoveAll(filepath.Join(home, "repo")); err != nil {
@@ -90,8 +87,7 @@ func asciiTempDir(t *testing.T) string {
 	return dir
 }
 
-// writeRepo は home の下にリポジトリを作り、そのルートを返す。ARCHIVE_FILE
-// が home を ~ と略すのを確かめるため、リポジトリは home の下に置く。
+// writeRepo は home の下にリポジトリを作り、そのルートを返す。
 func writeRepo(t *testing.T, home string, files map[string]string) string {
 	t.Helper()
 	root := filepath.Join(home, "repo")
@@ -141,7 +137,7 @@ func runEmacsCase(t *testing.T, emacs, home string, c emacsCase) map[string]stri
 func runGoCase(t *testing.T, home string, c emacsCase) map[string]string {
 	t.Helper()
 	root := writeRepo(t, home, c.files)
-	if err := c.run(root, testEnv(home)); err != nil {
+	if err := c.run(root, testEnv()); err != nil {
 		t.Fatal(err)
 	}
 	return readRepo(t, root)
@@ -226,5 +222,3 @@ func compareFiles(t *testing.T, got, want map[string]string) {
 		}
 	}
 }
-
-func contains(s, sub string) bool { return strings.Contains(s, sub) }
