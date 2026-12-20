@@ -36,6 +36,7 @@ org-mode で書いた個人の知識リポジトリ(brainium 形式)を扱う Go
     完了・中止(archive へ送る)、list の移動、優先度、先送り(SCHEDULED
     の書き換え)、capture ができる。書き込みは `tasklog` を呼んで行う。
     認証は無く、届く相手は誰でも書けるので、待ち受けるアドレスで絞る
+  - `-addr unix:<パス>` は unix socket で待ち受ける
 - `taskweb-tailnet` — `taskweb` のページを、自前の Tailscale ノードとし
   て tailnet の中だけに HTTPS で出す。tailscale.com に依存するので別
   module(`cmd/taskweb-tailnet`)の別パッケージにしてある
