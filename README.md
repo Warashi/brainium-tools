@@ -24,7 +24,7 @@ org-mode で書いた個人の知識リポジトリ(brainium 形式)を扱う Go
 - `taskweb` — task と inbox の一覧と、期限切れと今日から 7 日の
   SCHEDULED・DEADLINE(`/agenda`)を読み取り専用の Web ページで出す。
   一覧は期限切れと今日の予定・本人の手作業待ち(`handoff`)・進行中
-  (`prop:WORKING`)・inbox を list の前に置く。行は `j` / `k` で選
+  (`prop:WORKING`)・inbox を list の前に置く。SCHEDULED が明日以降の task は「先送り」に畳む。行は `j` / `k` で選
   び、`Enter` かクリックでその場に開く(`?` でキーの表)。
   task の本文と org ファイル(`/file/`)は HTML に組み、`[[id:...]]` を
   task か org ファイルのページへのリンクにする

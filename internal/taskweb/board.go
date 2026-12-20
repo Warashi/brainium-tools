@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Warashi/brainium-tools/internal/org"
 	"github.com/Warashi/brainium-tools/internal/tasklog"
 	"github.com/Warashi/brainium-tools/internal/taskorg"
 	"github.com/Warashi/brainium-tools/internal/taskpick"
@@ -14,7 +15,9 @@ import (
 
 type row struct {
 	ID, State, Priority, Title string
-	Tags                       []string
+	// Note は先送りした task の SCHEDULED の日付。
+	Note string
+	Tags []string
 }
 
 type section struct {
@@ -36,13 +39,16 @@ type board struct {
 	Working []row
 	Inbox   []row
 	Lists   []section
+	// Later は SCHEDULED が明日以降の task。その日まで他の欄に出さない。
+	Later []row
 }
 
 // buildBoard は task を欄に分ける。予定の欄は日付で引くので他の欄と重
 // なるが、それ以外は 1 つの task を 1 か所にだけ出す。進めている task
-// は handoff のタグがあっても進行中に出す。
+// は handoff のタグや先の SCHEDULED があっても進行中に出す。
 func buildBoard(tasks map[string]*tasklog.Task, now time.Time) board {
 	agenda := buildAgenda(tasks, now)
+	today := now.Format("2006-01-02")
 	b := board{Overdue: agenda.Overdue, Today: agenda.Days[0].Items}
 	for _, list := range []string{taskpick.NextList, "Waiting", taskpick.SomedayList} {
 		in := taskpick.In(tasks, list)
@@ -56,6 +62,10 @@ func buildBoard(tasks map[string]*tasklog.Task, now time.Time) board {
 			switch {
 			case isOpen(t) && t.Fields["prop:WORKING"] != "":
 				b.Working = append(b.Working, newRow(t))
+			case isOpen(t) && scheduledDate(t) > today:
+				r := newRow(t)
+				r.Note = scheduledDate(t)
+				b.Later = append(b.Later, r)
 			case isOpen(t) && taskpick.HasTag(t, "handoff"):
 				b.Handoff = append(b.Handoff, newRow(t))
 			default:
@@ -75,13 +85,19 @@ func newRow(t *tasklog.Task) row {
 	return row{ID: t.ID, State: f["state"], Priority: f["priority"], Title: f["title"], Tags: taskorg.Tags(t)}
 }
 
+// scheduledDate は SCHEDULED の日付を返す。無いか読めなければ空。
+func scheduledDate(t *tasklog.Task) string {
+	ts, _ := org.ParseTimestamp(t.Fields["scheduled"])
+	return ts.Date
+}
+
 // isOpen は未完了(TODO か WIP)の task かを返す。
 func isOpen(t *tasklog.Task) bool {
 	s := t.Fields["state"]
 	return s == "TODO" || s == "WIP"
 }
 
-const rowTemplates = `{{define "row"}}<li>{{if .State}}<span class="state">{{.State}}</span> {{end}}{{if .Priority}}[#{{.Priority}}] {{end}}<a href="/task/{{.ID}}">{{.Title}}</a>{{range .Tags}} <span class="tag">:{{.}}:</span>{{end}}</li>
+const rowTemplates = `{{define "row"}}<li>{{if .Note}}<span class="note">{{.Note}}</span> {{end}}{{if .State}}<span class="state">{{.State}}</span> {{end}}{{if .Priority}}[#{{.Priority}}] {{end}}<a href="/task/{{.ID}}">{{.Title}}</a>{{range .Tags}} <span class="tag">:{{.}}:</span>{{end}}</li>
 {{end}}{{define "rows"}}<ul>
 {{range .}}{{template "row" .}}{{end}}</ul>{{end}}`
 
@@ -94,4 +110,5 @@ var indexPage = template.Must(template.New("index").Parse(head + rowTemplates + 
 {{if .Inbox}}<h2>inbox ({{len .Inbox}})</h2>{{template "rows" .Inbox}}{{end}}
 {{range .Lists}}{{if .Collapsed}}<details><summary>{{.List}} ({{len .Rows}})</summary>{{template "rows" .Rows}}</details>
 {{else}}<h2>{{.List}} ({{len .Rows}})</h2>{{template "rows" .Rows}}
-{{end}}{{end}}</body></html>`))
+{{end}}{{end}}{{if .Later}}<details><summary>先送り ({{len .Later}})</summary>{{template "rows" .Later}}</details>
+{{end}}</body></html>`))

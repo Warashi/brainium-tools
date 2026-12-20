@@ -33,6 +33,7 @@ func TestIndexPutsWhatNeedsTheUserFirst(t *testing.T) {
 	add("6", "Next", "今日の予定", "scheduled", "<2026-12-14 Mon 09:00>")
 	add("7", "inbox", "思い付き")
 	add("8", "Next", "進め終えた handoff", "tag:handoff", "t", "prop:WORKING", "[2026-12-14 Mon 06:00]")
+	add("9", "Next", "来月の handoff", "tag:handoff", "t", "scheduled", "<2027-01-10 Sun>")
 	if _, err := l.Append(now, tasklog.Clock{}, writes); err != nil {
 		t.Fatal(err)
 	}
@@ -48,6 +49,7 @@ func TestIndexPutsWhatNeedsTheUserFirst(t *testing.T) {
 		"<h2>Next (3)</h2>", ">急ぎの task</a>", ">ふつうの task</a>", ">今日の予定</a>",
 		"<h2>Waiting (0)</h2>",
 		"<details><summary>Someday (1)</summary>", ">期限を過ぎた</a>",
+		"<details><summary>先送り (1)</summary>", `<span class="note">2027-01-10</span>`, ">来月の handoff</a>",
 	} {
 		i := strings.Index(body[at:], want)
 		if i < 0 {
@@ -58,7 +60,7 @@ func TestIndexPutsWhatNeedsTheUserFirst(t *testing.T) {
 	if !strings.Contains(body, "<script>") || !strings.Contains(body, `<dialog id="keys">`) {
 		t.Errorf("キー操作の script が無い")
 	}
-	for _, once := range []string{">push を頼む</a>", ">Claude が進めている</a>", ">進め終えた handoff</a>"} {
+	for _, once := range []string{">push を頼む</a>", ">Claude が進めている</a>", ">進め終えた handoff</a>", ">来月の handoff</a>"} {
 		if n := strings.Count(body, once); n != 1 {
 			t.Errorf("%q が %d 回出る", once, n)
 		}
