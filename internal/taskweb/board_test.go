@@ -45,11 +45,11 @@ func TestIndexPutsWhatNeedsTheUserFirst(t *testing.T) {
 		"<h2>期限切れ・今日</h2>", "締切を 2 日過ぎた", "09:00 ",
 		"<h2>手作業待ち (1)</h2>", ">push を頼む</a>",
 		"<h2>進行中 (2)</h2>", ">進め終えた handoff</a>", ">Claude が進めている</a>",
-		"<h2>inbox (1)</h2>", ">思い付き</a>",
 		"<h2>Next (3)</h2>", ">急ぎの task</a>", ">ふつうの task</a>", ">今日の予定</a>",
 		"<h2>Waiting (0)</h2>",
 		"<details><summary>Someday (1)</summary>", ">期限を過ぎた</a>",
 		"<details><summary>先送り (1)</summary>", `<span class="note">2027-01-10</span>`, ">来月の handoff</a>",
+		"<details><summary>inbox (1)</summary>", ">思い付き</a>",
 	} {
 		i := strings.Index(body[at:], want)
 		if i < 0 {

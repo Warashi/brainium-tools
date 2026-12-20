@@ -37,10 +37,12 @@ type board struct {
 	Handoff []row
 	// Working は Claude が進めている task。
 	Working []row
-	Inbox   []row
 	Lists   []section
 	// Later は SCHEDULED が明日以降の task。その日まで他の欄に出さない。
 	Later []row
+	// Inbox は refile 前の capture。溜まっても Next を押し下げないよう、
+	// 畳んで最後に置く。
+	Inbox []row
 	// Write なら capture の入力を出す。
 	Write bool
 }
@@ -109,8 +111,8 @@ var indexPage = template.Must(template.New("index").Parse(head + rowTemplates + 
 {{range .Overdue}}{{template "item" .}}{{end}}{{range .Today}}{{template "item" .}}{{end}}</ul>{{end}}
 {{if .Handoff}}<h2>手作業待ち ({{len .Handoff}})</h2>{{template "rows" .Handoff}}{{end}}
 {{if .Working}}<h2>進行中 ({{len .Working}})</h2>{{template "rows" .Working}}{{end}}
-{{if .Inbox}}<h2>inbox ({{len .Inbox}})</h2>{{template "rows" .Inbox}}{{end}}
 {{range .Lists}}{{if .Collapsed}}<details><summary>{{.List}} ({{len .Rows}})</summary>{{template "rows" .Rows}}</details>
 {{else}}<h2>{{.List}} ({{len .Rows}})</h2>{{template "rows" .Rows}}
 {{end}}{{end}}{{if .Later}}<details><summary>先送り ({{len .Later}})</summary>{{template "rows" .Later}}</details>
+{{end}}{{if .Inbox}}<details><summary>inbox ({{len .Inbox}})</summary>{{template "rows" .Inbox}}</details>
 {{end}}` + keysScript + `</body></html>`))
