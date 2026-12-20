@@ -25,7 +25,6 @@
         "notetree"
         "notesearch-eval"
         "orgedit"
-        "orgtask"
         "tasklog"
         "taskweb"
       ];
@@ -45,7 +44,7 @@
             vendorHash = null;
             # 別 module の taskweb-tailnet は下の derivation で作る
             excludedPackages = [ "cmd/taskweb-tailnet" ];
-            # orgtask のテストが一時リポジトリにコミットする
+            # tasklog のテストが一時リポジトリにコミットする
             nativeCheckInputs = [ pkgs.git ];
           };
           # tailscale.com の依存を root の module に入れないため、別 module の別

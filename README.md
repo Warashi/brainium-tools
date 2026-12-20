@@ -16,11 +16,8 @@ org-mode で書いた個人の知識リポジトリ(brainium 形式)を扱う Go
 - `orgedit` — capture・プロパティ・TODO 状態・移動・archive などの編集を、
   Emacs の org の操作と同じ結果になるように行う。agent が見出しやドロワ
   ーを手で書く代わりに使う
-- `orgtask` — first-step が次に一手を切り出す task を `tasks.org` から選
-  び、`:CURRENT_STEP:` などの書き込みと完了の capture とコミットまでを
-  決定的に行う
 - `tasklog` — task と inbox を `tasks/events/` のイベントログで読み書き
-  する。`orgedit` の task 用の操作と `orgtask` を置き換える
+  し、first-step が次に一手を切り出す task を選ぶ
 - `taskweb` — task と inbox の一覧と、期限切れと今日から 7 日の
   SCHEDULED・DEADLINE(`/agenda`)を Web ページで出す
   - 一覧は期限切れと今日の予定・本人の手作業待ち(`handoff`)・進行中
@@ -126,38 +123,6 @@ home を `~` と略して書く。本人の Emacs と別のパスで開くコン
 は、`ORGEDIT_ARCHIVE_FILE_ROOT` に本人の環境のリポジトリルート(例:
 `~/ghq/github.com/<owner>/<repo>`)を渡す。
 
-## orgtask
-
-```console
-$ orgtask next [-keep-working <ID>]...   # 一手を切り出す task を選んで出す
-$ orgtask current                  # :CURRENT_STEP: のある task
-$ orgtask step <ID> '<一手>'       # :CURRENT_STEP: を書く
-$ orgtask drop-step
-$ orgtask done                     # 一手を capture し、その task を出す
-$ orgtask claude                   # :CURRENT_STEP: を :WORKING: に替える
-$ orgtask repo <ID> github.com/<owner>/<repo>...   # 要らなければ -
-$ orgtask unwork <ID>
-```
-
-`next` は `Next` 節の `TODO` / `WIP` を、優先度(無ければ B)、期日
-(`DEADLINE`、無ければ `SCHEDULED`)、`WIP`、`:handoff:`、ファイルの順
-で並べて先頭を選ぶ。期日は日付だけで比べる。`:WORKING:` 付き、
-`SCHEDULED` が未来(時刻があれば時刻まで見る)か時刻の範囲の終わりを
-過ぎたもの、平日の `:weekend:`、
-`:REPO:` が `:WORKING:` 付きの task と重なるものは外す。完了した task
-の `:WORKING:` は見ない。`Next` に候補が無ければ `Someday` の先頭を `Next` の末尾へ移す。出力の
-`status:` は `candidate`・`need-repo`(`:REPO:` が無い)・
-`stale-working`(今日より前の `:WORKING:` がある)・`none` のどれかで、
-task を出すときは `lines:` に `tasks.org` の行範囲を添える。時刻の範囲
-の終わりを過ぎて外した `Next` / `Someday` の task は、付け直されるまで
-候補に出てこないので、どの `status:` でも 1 件ずつ `ended: <ID> <見出し>` で
-知らせる。`:REPO:` の
-`-` はリポジトリが要らないことを表し、どの task とも重ならない。
-
-書くサブコマンドは、書いたファイルだけを定型のメッセージでコミットする。
-書く前に、書くファイルにまだコミットされていない変更があれば、何も書か
-ずに終了コード 3 で止まる。
-
 ## tasklog
 
 task と inbox を、全 clone が共有する週ごとの追記ログ
@@ -181,9 +146,21 @@ $ tasklog journal <ID>                       # inbox の entry をデイリー�
 $ tasklog next | current | step <ID> '<一手>' | drop-step | done | claude
 ```
 
-`next` 以下は `orgtask` と同じ規則で選ぶ。並びは
-`order` を数で比べ、同じなら ID の順。渡した一手は全体で 1 つの値で、
-task ごとには持たない。書き込みは同じ作業ツリーの書き手を flock で直列
+`next` は list が `Next` の `TODO` / `WIP` を、優先度(無ければ B)、期日
+(`deadline`、無ければ `scheduled`)、`WIP`、`tag:handoff`、並びの順で並
+べて先頭を選ぶ。並びは `order` を数で比べ、同じなら ID の順。期日は日
+付だけで比べる。`prop:WORKING` 付き、`scheduled` が未来(時刻があれば時
+刻まで見る)か時刻の範囲の終わりを過ぎたもの、平日の `tag:weekend`、
+`prop:REPO` が `prop:WORKING` 付きの task と重なるものは外す。完了した
+task の `prop:WORKING` は見ない。`Next` に候補が無ければ `Someday` の先
+頭を `Next` の末尾へ移す。出力の `status:` は `candidate`・`need-repo`
+(`prop:REPO` が無い)・`stale-working`(今日より前の `prop:WORKING` があ
+る)・`none` のどれか。時刻の範囲の終わりを過ぎて外した task は、付け直
+されるまで候補に出てこないので、どの `status:` でも 1 件ずつ
+`ended: <ID> <見出し>` で知らせる。`prop:REPO` の `-` はリポジトリが要ら
+ないことを表し、どの task とも重ならない。
+
+渡した一手は全体で 1 つの値で、task ごとには持たない。書き込みは同じ作業ツリーの書き手を flock で直列
 にし、専用の一時 index でコミットを作って HEAD を比較つきで進める。
 コミットに失敗したら終了コード 3 で、書いた行は次の書き込みのコミット
 に入る。読み出しは clone ごとのキャッシュ(`.git/tasklog/`)から、追記
