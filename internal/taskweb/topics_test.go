@@ -37,6 +37,7 @@ func TestTopicsPageGroupsOpenTasksByTopicWithWhereTheyStand(t *testing.T) {
 	add("10", "Someday", "放置でよい", "prop:TOPIC", "aaa")
 	add("11", "Waiting", "待つだけ", "prop:TOPIC", "bbb")
 	add("12", "Someday", "締切を過ぎた", "prop:TOPIC", "zzz", "deadline", "<2026-12-12 Sat>")
+	add("13", "Next", "今日やる", "prop:TOPIC", "zzz", "scheduled", "<2026-12-14 Mon 09:00>")
 	if _, err := l.Append(now, tasklog.Clock{}, writes); err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +53,9 @@ func TestTopicsPageGroupsOpenTasksByTopicWithWhereTheyStand(t *testing.T) {
 	body := get("/topics")
 	at := 0
 	for _, want := range []string{
-		"<h2>zzz (1)</h2>", ">締切を過ぎた</a>",
+		"<h2>zzz (2)</h2>",
+		`<span class="note">Next 今日の予定</span>`, ">今日やる</a>",
+		`<span class="note">Someday 締切を 2 日過ぎた</span>`, ">締切を過ぎた</a>",
 		"<h2>chelly (3)</h2>",
 		`<span class="note">手作業待ち</span>`, ">push を頼む</a>",
 		`<span class="note">Next</span>`, ">handoff の入口</a>",

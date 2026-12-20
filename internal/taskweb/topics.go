@@ -23,7 +23,8 @@ const noTopic = "主題なし"
 
 type topic struct {
 	Name string
-	// Rows は主題の task。Note に一覧のどの欄にあるかを入れる。
+	// Rows は主題の task。Note に一覧のどの欄にあるかと、期限切れか今日の
+	// 予定ならその注記を入れる。
 	Rows []row
 	// rank は本人の対応が要る度合い。小さいほど先に出す。
 	rank int
@@ -64,9 +65,10 @@ func buildTopics(tasks map[string]*tasklog.Task, now time.Time) []topic {
 	for _, name := range names {
 		b := buildBoard(byTopic[name], now)
 		tp := topic{Name: cmp.Or(name, noTopic), rank: topicRank(b)}
+		due := dueNotes(b, now)
 		add := func(note string, rows []row) {
 			for _, r := range rows {
-				r.Note = strings.TrimSpace(note + " " + r.Note)
+				r.Note = strings.Join(strings.Fields(note+" "+r.Note+" "+due[r.ID]), " ")
 				tp.Rows = append(tp.Rows, r)
 			}
 		}
@@ -82,6 +84,21 @@ func buildTopics(tasks map[string]*tasklog.Task, now time.Time) []topic {
 	}
 	slices.SortStableFunc(topics, func(a, b topic) int { return cmp.Compare(a.rank, b.rank) })
 	return topics
+}
+
+// dueNotes は期限切れと今日の予定の注記を task の ID で引けるようにする。
+// 主題が先頭に来た理由を、その行で読めるようにするためのもの。
+func dueNotes(b board, now time.Time) map[string]string {
+	today := now.Format("2006-01-02")
+	notes := map[string]string{}
+	for _, it := range slices.Concat(b.Overdue, b.Today) {
+		note := it.Note
+		if it.date == today {
+			note = "今日の" + note
+		}
+		notes[it.ID] = strings.TrimSpace(notes[it.ID] + " " + note)
+	}
+	return notes
 }
 
 func topicsHandler(load func(http.ResponseWriter) map[string]*tasklog.Task, now func() time.Time) http.HandlerFunc {
