@@ -55,6 +55,9 @@ func TestIndexPutsWhatNeedsTheUserFirst(t *testing.T) {
 		}
 		at += i + len(want)
 	}
+	if !strings.Contains(body, "<script>") || !strings.Contains(body, `<dialog id="keys">`) {
+		t.Errorf("キー操作の script が無い")
+	}
 	for _, once := range []string{">push を頼む</a>", ">Claude が進めている</a>", ">進め終えた handoff</a>"} {
 		if n := strings.Count(body, once); n != 1 {
 			t.Errorf("%q が %d 回出る", once, n)

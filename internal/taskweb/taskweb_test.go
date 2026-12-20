@@ -45,7 +45,7 @@ func TestPagesListTasksAndShowOne(t *testing.T) {
 		t.Fatalf("index %d:\n%s", code, body)
 	}
 	code, body = get("/task/a")
-	if code != 200 || !strings.Contains(body, `<p>本文は <a href="/task/b">済んだ task</a> と 無い task を指す。<a href="/file/notes/a-note.org">ノート</a> と <a href="/file/journal/2026/2026-12-14.org#j1">日誌</a></p>`) || !strings.Contains(body, "<td>TODO</td>") {
+	if code != 200 || !strings.Contains(body, `<p>本文は <a href="/task/b">済んだ task</a> と 無い task を指す。<a href="/file/notes/a-note.org">ノート</a> と <a href="/file/journal/2026/2026-12-14.org#j1">日誌</a></p>`) || !strings.Contains(body, "<td>TODO</td>") || !strings.Contains(body, `<div class="detail"><table>`) {
 		t.Fatalf("task %d:\n%s", code, body)
 	}
 	if code, _ := get("/task/none"); code != 404 {

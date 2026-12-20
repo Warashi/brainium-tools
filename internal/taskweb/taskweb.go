@@ -110,12 +110,15 @@ func render(w http.ResponseWriter, t *template.Template, data any) {
 const head = `<!doctype html><html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>brainium tasks</title>
-<style>body{font-family:sans-serif;max-width:48rem;margin:auto;padding:0 1rem}
-li{margin:.3rem 0}.state{font-weight:bold}.tag{color:#666;font-size:.85em}
-pre{white-space:pre-wrap}.note{color:#a50}
-code{background:#f3f3f3}td{vertical-align:top}.body table td{border:1px solid #ccc;padding:0 .3rem}</style></head><body>`
+<style>:root{color-scheme:light dark}
+body{font-family:sans-serif;max-width:48rem;margin:auto;padding:0 1rem}
+li{margin:.3rem 0}.state{font-weight:bold}.tag{color:light-dark(#666,#aaa);font-size:.85em}
+pre{white-space:pre-wrap}.note{color:light-dark(#a50,#e90)}
+code{background:light-dark(#f3f3f3,#333)}td{vertical-align:top}.body table td{border:1px solid light-dark(#ccc,#555);padding:0 .3rem}
+li.sel{background:light-dark(#eef,#234)}li>.detail{border-left:3px solid light-dark(#ccc,#555);padding-left:.6rem;margin:.3rem 0}
+#keys th{text-align:left;padding-right:1rem;white-space:nowrap}</style></head><body>`
 
 var taskPage = template.Must(template.New("task").Parse(head + `
 <p><a href="/">一覧</a></p><h1>{{.Title}}</h1>
-<table>{{range .Fields}}<tr><th>{{index . 0}}</th><td>{{index . 1}}</td></tr>{{end}}<tr><th>id</th><td>{{.ID}}</td></tr></table>
-<div class="body">{{.Body}}</div></body></html>`))
+<div class="detail"><table>{{range .Fields}}<tr><th>{{index . 0}}</th><td>{{index . 1}}</td></tr>{{end}}<tr><th>id</th><td>{{.ID}}</td></tr></table>
+<div class="body">{{.Body}}</div></div></body></html>`))

@@ -84,8 +84,8 @@ const rowTemplates = `{{define "row"}}<li>{{if .State}}<span class="state">{{.St
 {{end}}{{define "rows"}}<ul>
 {{range .}}{{template "row" .}}{{end}}</ul>{{end}}`
 
-var indexPage = template.Must(template.New("index").Parse(head + rowTemplates + itemTemplate + `
-<p><a href="/agenda">予定</a></p>
+var indexPage = template.Must(template.New("index").Parse(head + rowTemplates + itemTemplate + keysScript + `
+<p><a href="/agenda">予定</a> <span class="tag">? でキー操作</span></p>
 {{if .Handoff}}<h2>手作業待ち ({{len .Handoff}})</h2>{{template "rows" .Handoff}}{{end}}
 {{if or .Overdue .Today}}<h2>期限切れ・今日</h2><ul>
 {{range .Overdue}}{{template "item" .}}{{end}}{{range .Today}}{{template "item" .}}{{end}}</ul>{{end}}
