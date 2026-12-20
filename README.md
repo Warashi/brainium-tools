@@ -23,6 +23,8 @@ org-mode で書いた個人の知識リポジトリ(brainium 形式)を扱う Go
   - 一覧は期限切れと今日の予定・本人の手作業待ち(`handoff`)・進行中
     (`prop:WORKING`)・inbox を list の前に置き、SCHEDULED が明日以降の
     task は「先送り」に畳む
+  - `/topics` は list にある task を主題(`prop:TOPIC`)ごとに分け、各行
+    に一覧のどの欄にあるか(手作業待ち・進行中・list・先送り)を添える
   - 行は `j` / `k` で選び、`Enter` かクリックでその場に開く(`?` でキー
     の表)
   - task の本文と org ファイル(`/file/`)は HTML に組み、`[[id:...]]` を

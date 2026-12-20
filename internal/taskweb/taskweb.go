@@ -65,6 +65,7 @@ func handler(l tasklog.Log, now func() time.Time, write Writer) http.Handler {
 		render(w, indexPage, b)
 	})
 	mux.HandleFunc("GET /agenda", agendaHandler(load, now))
+	mux.HandleFunc("GET /topics", topicsHandler(load, now))
 	mux.HandleFunc("GET /file/{path...}", func(w http.ResponseWriter, r *http.Request) {
 		if tasks, files, resolve := loadPages(w); tasks != nil {
 			fileHandler(files, resolve)(w, r)
