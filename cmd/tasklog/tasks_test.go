@@ -11,8 +11,8 @@ import (
 
 func TestTodoClosesAndRepeats(t *testing.T) {
 	c := newRepo(t)
-	a := strings.TrimSpace(call(t, c, "", "capture", "-title", "a"))
-	r := strings.TrimSpace(call(t, c, "", "capture", "-title", "r"))
+	a := strings.TrimSpace(call(t, c, "本文\n", "capture", "-title", "a"))
+	r := strings.TrimSpace(call(t, c, "本文\n", "capture", "-title", "r"))
 	call(t, c, "", "set", r, "scheduled=<2026-12-12 Sat ++1w>", "state=TODO")
 	call(t, c, "", "todo", a, "DONE")
 	call(t, c, "", "todo", r, "DONE")
@@ -28,7 +28,7 @@ func TestMovePlacesAtTheEndOrBesideATask(t *testing.T) {
 	c := newRepo(t)
 	var ids []string
 	for _, title := range []string{"a", "b", "c", "d"} {
-		ids = append(ids, strings.TrimSpace(call(t, c, "", "capture", "-title", title)))
+		ids = append(ids, strings.TrimSpace(call(t, c, "本文\n", "capture", "-title", title)))
 	}
 	a, b, cc, d := ids[0], ids[1], ids[2], ids[3]
 	call(t, c, "", "move", a, "Someday")
@@ -46,7 +46,7 @@ func TestMovePlacesAtTheEndOrBesideATask(t *testing.T) {
 
 func TestMoveAndSetRejectUnknownLists(t *testing.T) {
 	c := newRepo(t)
-	a := strings.TrimSpace(call(t, c, "", "capture", "-title", "a"))
+	a := strings.TrimSpace(call(t, c, "本文\n", "capture", "-title", "a"))
 	for _, args := range [][]string{{"move", a, "Nxet"}, {"set", a, "list=Nxet"}} {
 		cc := *c
 		cc.in, cc.out = strings.NewReader(""), &strings.Builder{}
@@ -59,7 +59,7 @@ func TestMoveAndSetRejectUnknownLists(t *testing.T) {
 
 func TestJournalLeavesAnotherSessionsDraftAlone(t *testing.T) {
 	c := newRepo(t)
-	a := strings.TrimSpace(call(t, c, "", "capture", "-title", "a"))
+	a := strings.TrimSpace(call(t, c, "本文\n", "capture", "-title", "a"))
 	note := filepath.Join(c.root, "journal", "2026", "2026-12-13.org")
 	os.MkdirAll(filepath.Dir(note), 0o755)
 	os.WriteFile(note, []byte("書きかけ\n"), 0o644)
@@ -95,7 +95,7 @@ func TestJournalWritesTheEntryAsOrglintWrapsIt(t *testing.T) {
 
 func TestWorkMarksTheTask(t *testing.T) {
 	c := newRepo(t)
-	a := strings.TrimSpace(call(t, c, "", "capture", "-title", "a"))
+	a := strings.TrimSpace(call(t, c, "本文\n", "capture", "-title", "a"))
 	call(t, c, "", "work", a)
 	if got := call(t, c, "", "show", a); !strings.Contains(got, "prop:WORKING: [2026-12-13 Sun 16:00]\n") {
 		t.Fatalf("show:\n%s", got)

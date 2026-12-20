@@ -64,7 +64,7 @@ func call(t *testing.T, c *context, stdin string, args ...string) string {
 
 func TestSetWritesADeadline(t *testing.T) {
 	c := newRepo(t)
-	id := strings.TrimSpace(call(t, c, "", "capture", "-title", "申請する"))
+	id := strings.TrimSpace(call(t, c, "本文\n", "capture", "-title", "申請する"))
 	call(t, c, "", "set", id, "deadline=<2026-12-20 Sun -3d>")
 	if got := call(t, c, "", "show", id); !strings.Contains(got, "\ndeadline: <2026-12-20 Sun -3d>\n") {
 		t.Fatalf("show =\n%s\nwant a deadline line", got)
@@ -97,9 +97,9 @@ func TestTwoClonesMergeTheirCapturesWithoutConflict(t *testing.T) {
 	h := *a
 	h.root = t.TempDir()
 	cloneRepo(t, a, &h)
-	ida := strings.TrimSpace(call(t, a, "", "capture", "-title", "athena の"))
+	ida := strings.TrimSpace(call(t, a, "本文\n", "capture", "-title", "athena の"))
 	call(t, a, "", "set", ida, "state=TODO")
-	idh := strings.TrimSpace(call(t, &h, "", "capture", "-title", "hestia の"))
+	idh := strings.TrimSpace(call(t, &h, "本文\n", "capture", "-title", "hestia の"))
 	for _, args := range [][]string{{"fetch", "-q", h.root, "HEAD:refs/heads/hestia"}, {"merge", "-q", "--no-edit", "hestia"}} {
 		if _, err := a.git(args...); err != nil {
 			t.Fatal(err)
@@ -121,7 +121,7 @@ func TestCaptureWaitsForAnotherGitHoldingTheIndex(t *testing.T) {
 		t.Fatal(err)
 	}
 	go func() { time.Sleep(300 * time.Millisecond); os.Remove(lock) }()
-	call(t, c, "", "capture", "-title", "a")
+	call(t, c, "本文\n", "capture", "-title", "a")
 	if st, _ := c.git("status", "--porcelain"); st != "" {
 		t.Fatalf("uncommitted changes remain: %s", st)
 	}
@@ -152,7 +152,7 @@ func TestWritesCommitAlongsideAnotherGitCommittingNotes(t *testing.T) {
 		}
 	})
 	for range 10 {
-		wg.Go(func() { call(t, c, "", "capture", "-title", "a") })
+		wg.Go(func() { call(t, c, "本文\n", "capture", "-title", "a") })
 	}
 	wg.Wait()
 	if st, _ := c.git("status", "--porcelain"); st != "" {
@@ -164,6 +164,24 @@ func TestWritesCommitAlongsideAnotherGitCommittingNotes(t *testing.T) {
 	}
 }
 
+func TestCaptureRefusesABodyThatIsEmptyOrOnlySpace(t *testing.T) {
+	c := newRepo(t)
+	for _, stdin := range []string{"", " \n\t\n"} {
+		var out strings.Builder
+		cc := *c
+		cc.in, cc.out = strings.NewReader(stdin), &out
+		if err := execute(&cc, []string{"capture", "-title", "a"}); err == nil || out.String() != "" {
+			t.Errorf("stdin %q: err = %v, out = %q", stdin, err, out.String())
+		}
+	}
+	if n, _ := c.git("rev-list", "--count", "HEAD"); n != "1" {
+		t.Errorf("commits = %s, want only init", n)
+	}
+	if st, _ := c.git("status", "--porcelain"); st != "" {
+		t.Errorf("something was written: %s", st)
+	}
+}
+
 func TestCaptureStillPrintsTheIDWhenTheCommitFails(t *testing.T) {
 	c := newRepo(t)
 	lock := filepath.Join(c.root, ".git", "index.lock")
@@ -172,7 +190,7 @@ func TestCaptureStillPrintsTheIDWhenTheCommitFails(t *testing.T) {
 	}
 	var out strings.Builder
 	cc := *c
-	cc.in, cc.out = strings.NewReader(""), &out
+	cc.in, cc.out = strings.NewReader("本文\n"), &out
 	err := execute(&cc, []string{"capture", "-title", "a"})
 	var uncommitted *tasklog.UncommittedError
 	if !errors.As(err, &uncommitted) || strings.TrimSpace(out.String()) != "id-1" {
@@ -197,8 +215,8 @@ func TestCapturesInBothClonesSurviveCherryPickAndRebase(t *testing.T) {
 			h := *a
 			h.root = t.TempDir()
 			cloneRepo(t, a, &h)
-			ida := strings.TrimSpace(call(t, a, "", "capture", "-title", "athena の"))
-			idh := strings.TrimSpace(call(t, &h, "", "capture", "-title", "hestia の"))
+			ida := strings.TrimSpace(call(t, a, "本文\n", "capture", "-title", "athena の"))
+			idh := strings.TrimSpace(call(t, &h, "本文\n", "capture", "-title", "hestia の"))
 			for _, args := range [][]string{{"fetch", "-q", h.root, "HEAD:refs/heads/hestia"}, carry} {
 				if _, err := a.git(args...); err != nil {
 					t.Fatal(err)
@@ -219,13 +237,13 @@ func TestALineLeftUncommittedInLastWeekIsCommittedByTheNextWrite(t *testing.T) {
 	lock := filepath.Join(c.root, ".git", "index.lock")
 	os.WriteFile(lock, nil, 0o644)
 	cc := *c
-	cc.in, cc.out = strings.NewReader(""), &strings.Builder{}
+	cc.in, cc.out = strings.NewReader("本文\n"), &strings.Builder{}
 	if err := execute(&cc, []string{"capture", "-title", "a"}); err == nil {
 		t.Fatal("commit succeeded while the index was locked")
 	}
 	os.Remove(lock)
 	c.now = func() time.Time { return now.AddDate(0, 0, 7) }
-	call(t, c, "", "capture", "-title", "b")
+	call(t, c, "本文\n", "capture", "-title", "b")
 	if st, _ := c.git("status", "--porcelain"); st != "" {
 		t.Fatalf("uncommitted changes remain: %s", st)
 	}
@@ -233,8 +251,8 @@ func TestALineLeftUncommittedInLastWeekIsCommittedByTheNextWrite(t *testing.T) {
 
 func TestListOrdersByListThenOrder(t *testing.T) {
 	c := newRepo(t)
-	a := strings.TrimSpace(call(t, c, "", "capture", "-title", "a"))
-	b := strings.TrimSpace(call(t, c, "", "capture", "-title", "b"))
+	a := strings.TrimSpace(call(t, c, "本文\n", "capture", "-title", "a"))
+	b := strings.TrimSpace(call(t, c, "本文\n", "capture", "-title", "b"))
 	call(t, c, "", "set", a, "list=Next", "order=2", "state=TODO")
 	call(t, c, "", "set", b, "list=Next", "order=1", "state=WIP", "priority=A", "tag:x=t", "tag:a=t")
 	got := call(t, c, "", "list", "Next")
@@ -246,7 +264,7 @@ func TestListOrdersByListThenOrder(t *testing.T) {
 
 func TestSetRejectsUnknownKeysAndTasks(t *testing.T) {
 	c := newRepo(t)
-	id := strings.TrimSpace(call(t, c, "", "capture", "-title", "a"))
+	id := strings.TrimSpace(call(t, c, "本文\n", "capture", "-title", "a"))
 	for _, args := range [][]string{{"set", id, "color=red"}, {"set", "nope", "state=TODO"}, {"set", id, "tag:a b=t"}} {
 		cc := *c
 		cc.in, cc.out = strings.NewReader(""), &strings.Builder{}
@@ -273,7 +291,7 @@ func TestSetKeepsTheBodyWhenStandardInputIsEmpty(t *testing.T) {
 
 func TestSetWritesADashToKeysOtherThanTheBody(t *testing.T) {
 	c := newRepo(t)
-	id := strings.TrimSpace(call(t, c, "", "capture", "-title", "a"))
+	id := strings.TrimSpace(call(t, c, "本文\n", "capture", "-title", "a"))
 	call(t, c, "", "set", id, "prop:REPO=-")
 	if got := call(t, c, "", "show", id); !strings.Contains(got, "\nprop:REPO: -\n") {
 		t.Fatalf("show =\n%s\nwant prop:REPO: -", got)
@@ -282,7 +300,7 @@ func TestSetWritesADashToKeysOtherThanTheBody(t *testing.T) {
 
 func TestConcurrentWritersInOneTreeAllCommit(t *testing.T) {
 	c := newRepo(t)
-	id := strings.TrimSpace(call(t, c, "", "capture", "-title", "a"))
+	id := strings.TrimSpace(call(t, c, "本文\n", "capture", "-title", "a"))
 	var wg sync.WaitGroup
 	for i := range 8 {
 		wg.Go(func() { call(t, c, "", "set", id, fmt.Sprintf("prop:N%d=%d", i, i)) })

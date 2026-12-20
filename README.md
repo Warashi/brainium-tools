@@ -129,7 +129,7 @@ task の 1 つのキー(`title`・`state`・`priority`・`scheduled`・
 も手作業なしに合流する。
 
 ```console
-$ tasklog capture -title <見出し> < 本文      # inbox に足し、ID を出す
+$ tasklog capture -title <見出し> < 本文      # inbox に足し、ID を出す。本文が空なら書かない
 $ tasklog list [LIST...]                     # Next・Waiting・Someday・inbox・archive
 $ tasklog show <ID>
 $ tasklog set <ID> KEY=VALUE...              # 空なら消す、body=- は標準入力

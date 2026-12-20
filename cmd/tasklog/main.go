@@ -153,7 +153,7 @@ func (c *context) write(message string, writes []tasklog.Write, also ...string) 
 }
 
 var captureCommand = command{
-	usage: "capture -title TITLE < BODY  inbox に entry を足してコミットし、新しい ID を出す",
+	usage: "capture -title TITLE < BODY  inbox に entry を足してコミットし、新しい ID を出す。BODY が空か空白だけなら何も書かない",
 	run: func(c *context, args []string) error {
 		if len(args) != 2 || args[0] != "-title" || strings.TrimSpace(args[1]) == "" {
 			return errUsage
@@ -161,6 +161,9 @@ var captureCommand = command{
 		body, err := io.ReadAll(c.in)
 		if err != nil {
 			return err
+		}
+		if strings.TrimSpace(string(body)) == "" {
+			return errors.New("本文が無い。本文は標準入力で渡す")
 		}
 		id := c.newID()
 		err = c.write("inbox: 「"+args[1]+"」を capture する", []tasklog.Write{

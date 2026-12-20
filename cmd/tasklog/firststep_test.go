@@ -8,7 +8,7 @@ import (
 func TestFirstStepHandsOneStepAtATime(t *testing.T) {
 	c := newRepo(t)
 	a := strings.TrimSpace(call(t, c, "本文 a\n", "capture", "-title", "a"))
-	b := strings.TrimSpace(call(t, c, "", "capture", "-title", "b"))
+	b := strings.TrimSpace(call(t, c, "本文\n", "capture", "-title", "b"))
 	for _, id := range []string{a, b} {
 		call(t, c, "", "set", id, "state=TODO", "prop:REPO=github.com/x/"+id)
 		call(t, c, "", "move", id, "Next")
@@ -38,7 +38,7 @@ func TestFirstStepHandsOneStepAtATime(t *testing.T) {
 
 func TestFirstStepClaudeMarksWorkingAndSkipsTheTask(t *testing.T) {
 	c := newRepo(t)
-	a := strings.TrimSpace(call(t, c, "", "capture", "-title", "a"))
+	a := strings.TrimSpace(call(t, c, "本文\n", "capture", "-title", "a"))
 	call(t, c, "", "set", a, "state=TODO", "list=Next")
 	call(t, c, "", "step", a, "Claude に打つ")
 	cc := *c
@@ -58,7 +58,7 @@ func TestFirstStepClaudeMarksWorkingAndSkipsTheTask(t *testing.T) {
 
 func TestFirstStepRaisesASomedayTaskToTheEndOfNext(t *testing.T) {
 	c := newRepo(t)
-	s := strings.TrimSpace(call(t, c, "", "capture", "-title", "s"))
+	s := strings.TrimSpace(call(t, c, "本文\n", "capture", "-title", "s"))
 	call(t, c, "", "set", s, "state=TODO")
 	call(t, c, "", "move", s, "Someday")
 	if got := call(t, c, "", "next"); !strings.HasPrefix(got, "status: need-repo\nid: "+s+"\nlist: Next\n") {
@@ -68,7 +68,7 @@ func TestFirstStepRaisesASomedayTaskToTheEndOfNext(t *testing.T) {
 
 func TestFirstStepRepeatingTaskIsNotCaptured(t *testing.T) {
 	c := newRepo(t)
-	r := strings.TrimSpace(call(t, c, "", "capture", "-title", "r"))
+	r := strings.TrimSpace(call(t, c, "本文\n", "capture", "-title", "r"))
 	call(t, c, "", "set", r, "state=TODO", "list=Next", "scheduled=<2026-12-12 Sat ++1w>")
 	call(t, c, "", "step", r, "回す")
 	call(t, c, "", "done")
