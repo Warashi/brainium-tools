@@ -56,6 +56,7 @@ type Node struct {
 	LinkType, Path string
 	// Bullet は item の箇条書きの記号で、後ろの空白を含む。
 	Bullet string
+	Source *Source // src-block のみ
 	// Secondary は headline の title と item の tag の object。org-element
 	// と同じく Children には入れない。
 	Secondary []*Node
@@ -206,6 +207,12 @@ func (p *parser) elements(begin, end int, m mode) []*Node {
 		}
 		if n == nil {
 			n = p.element(pos, end)
+		}
+		if n.Source != nil && len(nodes) > 0 {
+			prev := nodes[len(nodes)-1]
+			if prev.Type == TypeKeyword && prev.Key == "NAME" && prev.PostBlank == 0 {
+				n.Source.Name = prev.Value
+			}
 		}
 		nodes = append(nodes, n)
 		pos = n.End
@@ -368,6 +375,9 @@ func (p *parser) block(pos, limit int) *Node {
 	n := &Node{Type: TypeQuoteBlock, Begin: pos, ContentsBegin: -1, ContentsEnd: -1}
 	if t, ok := blockTypes[name]; ok {
 		n.Type = t
+		if t == TypeSrcBlock {
+			n.Source = parseSource(p.line(pos)[len(m[0]):], p.src[contents:end])
+		}
 		return p.finish(n, p.lineEnd(end), limit)
 	}
 	if name != "QUOTE" {
