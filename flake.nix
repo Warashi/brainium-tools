@@ -34,6 +34,15 @@
       packages = forAllSystems (
         pkgs:
         let
+          # Chroma は taskweb だけで使う。ローカルの replace 先は vendorHash に含めない。
+          taskweb = pkgs.buildGoLatestModule {
+            pname = "taskweb";
+            version = "0.1.0";
+            src = self;
+            modRoot = "cmd/taskweb";
+            proxyVendor = true;
+            vendorHash = "sha256-ydr9v0L3JBq0BwC5fVCSs+NN5TJflE3EhhruCHtbUQc=";
+          };
           # subPackages を指定しないので cmd が全部 1 つの derivation に入る。
           # cmd ごとに分けると checkPhase の go test もその範囲に縮み、cmd/
           # にテストが無いぶん internal/ のテストが nix flake check から丸ご
@@ -43,8 +52,13 @@
             version = "0.1.0";
             src = self;
             vendorHash = null;
-            # 別 module の taskweb-tailnet は下の derivation で作る
-            excludedPackages = [ "cmd/taskweb-tailnet" ];
+            excludedPackages = [
+              "cmd/taskweb"
+              "cmd/taskweb-tailnet"
+            ];
+            postInstall = ''
+              ln -s ${taskweb}/bin/taskweb "$out/bin/taskweb"
+            '';
             # tasklog のテストが一時リポジトリにコミットする
             nativeCheckInputs = [ pkgs.git ];
           };

@@ -40,6 +40,8 @@ org-mode で書いた個人の知識リポジトリ(brainium 形式)を扱う Go
     の表)
   - task の本文と org ファイル(`/file/`)は HTML に組み、`[[id:...]]` を
     task か org ファイルのページへのリンクにする
+  - src block は Chroma が言語名を認識できればサーバー側で色分けする。
+    Chroma への依存は `cmd/taskweb` の Go module に閉じる
   - 既定は読み取り専用。`-tasklog <tasklog のパス>` を渡すと、画面から
     完了・中止(archive へ送る)、list の移動、優先度、先送り(SCHEDULED
     の書き換え)、capture ができる。書き込みは `tasklog` を呼んで行う。
@@ -174,6 +176,7 @@ task の `prop:WORKING` は見ない。`Next` に候補が無ければ `Someday`
 ```console
 $ nix develop
 $ go test ./...
+$ (cd cmd/taskweb && go test ./...)
 $ nix flake check
 $ nix fmt
 ```

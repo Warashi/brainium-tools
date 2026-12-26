@@ -12,9 +12,9 @@ import (
 	"log"
 	"net/http"
 
+	"github.com/Warashi/brainium-tools/cmd/taskweb/internal/taskweb"
 	"github.com/Warashi/brainium-tools/internal/repo"
 	"github.com/Warashi/brainium-tools/internal/tasklog"
-	"github.com/Warashi/brainium-tools/internal/taskweb"
 )
 
 func main() {

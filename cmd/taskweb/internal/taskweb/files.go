@@ -7,8 +7,8 @@ import (
 	"net/url"
 	"os"
 
+	"github.com/Warashi/brainium-tools/cmd/taskweb/internal/orghtml"
 	"github.com/Warashi/brainium-tools/internal/org"
-	"github.com/Warashi/brainium-tools/internal/orghtml"
 	"github.com/Warashi/brainium-tools/internal/orglint"
 )
 

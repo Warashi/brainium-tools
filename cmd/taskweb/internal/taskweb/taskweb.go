@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Warashi/brainium-tools/internal/orghtml"
+	"github.com/Warashi/brainium-tools/cmd/taskweb/internal/orghtml"
 	"github.com/Warashi/brainium-tools/internal/tasklog"
 )
 
@@ -133,6 +133,7 @@ li{margin:.3rem 0}.state{font-weight:bold}.tag{color:light-dark(#666,#aaa);font-
 .src:target{border-color:light-dark(#1555ad,#88bcff)}.src summary{cursor:pointer;font-family:monospace}.src details{margin-top:.5rem;font-size:.85em}
 .src>pre{white-space:pre;overflow:auto;padding:.7rem;background:light-dark(#f6f7fa,#20232a)}
 .src .kw{color:light-dark(#752098,#dcadff);font-weight:bold}.src .str{color:light-dark(#116235,#90dfa9)}
+.src .fn{color:light-dark(#8b4100,#ffc17a)}.src .type{color:light-dark(#00666b,#74dedc)}.src .op{color:light-dark(#9b2455,#ff99bf)}
 .src .comment{color:light-dark(#586479,#abb7cb);font-style:italic}.src .value{color:light-dark(#1555ad,#88bcff)}
 pre{white-space:pre-wrap}.note{color:light-dark(#a50,#e90)}
 code{background:light-dark(#f3f3f3,#333)}td{vertical-align:top}.body table td{border:1px solid light-dark(#ccc,#555);padding:0 .3rem}
