@@ -47,7 +47,9 @@ func tangle(file string) error {
 	}
 	source := string(data)
 	var blocks []*org.Node
-	if err := collect(org.Parse(source), &blocks); err != nil {
+	tree := org.Parse(source)
+	names := org.NamedSources(tree)
+	if err := collect(tree, &blocks); err != nil {
 		return err
 	}
 	outputs := map[string]*output{}
@@ -66,7 +68,7 @@ func tangle(file string) error {
 			out = &output{}
 			outputs[name] = out
 		}
-		if err := out.append(s); err != nil {
+		if err := out.append(s, names); err != nil {
 			return fmt.Errorf("%s:%d: %w", file, 1+strings.Count(source[:n.Begin], "\n"), err)
 		}
 	}
@@ -115,7 +117,7 @@ func collect(n *org.Node, blocks *[]*org.Node) error {
 
 var modeExpr = regexp.MustCompile(`^\(identity #o([0-7]{3})\)$`)
 
-func (o *output) append(s *org.Source) error {
+func (o *output) append(s *org.Source, names map[string]*org.Source) error {
 	if s.InvalidArgs {
 		return fmt.Errorf("unsupported header: %s", s.Header)
 	}
@@ -123,7 +125,7 @@ func (o *output) append(s *org.Source) error {
 		switch k {
 		case "tangle":
 			continue
-		case "mkdirp", "padline":
+		case "mkdirp", "padline", "noweb":
 			if v == "yes" || v == "no" {
 				continue
 			}
@@ -142,11 +144,15 @@ func (o *output) append(s *org.Source) error {
 		}
 		return fmt.Errorf("unsupported :%s %s", k, v)
 	}
+	body, err := s.Expand(names)
+	if err != nil {
+		return err
+	}
 	o.mkdir = o.mkdir || s.Args["mkdirp"] == "yes"
 	if o.body.Len() > 0 && s.Args["padline"] != "no" {
 		o.body.WriteByte('\n')
 	}
-	o.body.WriteString(strings.TrimRight(strings.TrimLeft(s.Body, "\n"), " \t\n"))
+	o.body.WriteString(strings.TrimRight(strings.TrimLeft(body, "\n"), " \t\n"))
 	o.body.WriteByte('\n')
 	return nil
 }

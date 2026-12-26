@@ -21,12 +21,30 @@ func (r *renderer) source(s *org.Source) {
 	if file := s.Args["tangle"]; file != "" && file != "yes" && file != "no" {
 		title += " · " + path.Base(file)
 	}
-	fmt.Fprintf(&r.b, `<details class="src"><summary>%s</summary>`, html.EscapeString(title))
+	r.b.WriteString(`<details class="src"`)
+	if r.names[s.Name] == s {
+		fmt.Fprintf(&r.b, ` id="src-%s"`, html.EscapeString(s.Name))
+	}
+	fmt.Fprintf(&r.b, `><summary>%s</summary>`, html.EscapeString(title))
 	if s.Header != "" {
 		fmt.Fprintf(&r.b, `<details><summary>展開設定</summary><pre>%s</pre></details>`, html.EscapeString(s.Header))
 	}
 	r.b.WriteString("<pre>")
-	highlight(&r.b, strings.ToLower(s.Language), strings.TrimSuffix(s.Body, "\n"))
+	lang := strings.ToLower(s.Language)
+	body := strings.TrimSuffix(s.Body, "\n")
+	if s.Args["noweb"] == "yes" {
+		for line := range strings.Lines(body) {
+			name := org.NowebName(line)
+			if r.names[name] == nil {
+				highlight(&r.b, lang, line)
+				continue
+			}
+			before, after, _ := strings.Cut(line, "<<"+name+">>")
+			fmt.Fprintf(&r.b, `%s<a href="#src-%s">&lt;&lt;%s&gt;&gt;</a>%s`, before, name, name, after)
+		}
+	} else {
+		highlight(&r.b, lang, body)
+	}
 	r.b.WriteString("</pre></details>\n")
 }
 

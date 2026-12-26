@@ -5,6 +5,13 @@ import (
 	"testing"
 )
 
+func TestNowebLink(t *testing.T) {
+	got := string(Render("#+name: init\n#+begin_src sh\necho hi\n#+end_src\n#+begin_src sh :noweb yes\n  <<init>>\n<<missing>>\n#+end_src\n", nil))
+	if strings.Contains(got, "#+name:") || !strings.Contains(got, `id="src-init"`) || !strings.Contains(got, `  <a href="#src-init">&lt;&lt;init&gt;&gt;</a>`) || strings.Contains(got, `href="#src-missing"`) {
+		t.Fatal(got)
+	}
+}
+
 func TestSource(t *testing.T) {
 	got := string(Render(`#+begin_src python :tangle dir/a.py :mkdirp yes
 def f(): # <tag>

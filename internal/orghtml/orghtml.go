@@ -19,19 +19,24 @@ import (
 // 文字のまま出す。id の link は resolveID が返す行き先への a にし、解決で
 // きなければ説明文だけを出す。
 func Render(source string, resolveID func(id string) (string, bool)) template.HTML {
-	r := &renderer{src: source, resolveID: resolveID}
-	r.elements(org.Parse(source).Children)
+	tree := org.Parse(source)
+	r := &renderer{src: source, resolveID: resolveID, names: org.NamedSources(tree)}
+	r.elements(tree.Children)
 	return template.HTML(r.b.String())
 }
 
 type renderer struct {
 	src       string
+	names     map[string]*org.Source
 	resolveID func(string) (string, bool)
 	b         strings.Builder
 }
 
 func (r *renderer) elements(nodes []*org.Node) {
-	for _, n := range nodes {
+	for i, n := range nodes {
+		if n.Type == org.TypeKeyword && n.Key == "NAME" && i+1 < len(nodes) && nodes[i+1].Source != nil && nodes[i+1].Source.Name != "" {
+			continue
+		}
 		r.element(n)
 	}
 }
