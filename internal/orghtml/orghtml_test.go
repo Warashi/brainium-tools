@@ -72,7 +72,7 @@ func TestRender(t *testing.T) {
 		{
 			name:   "組まない要素は元の文字のまま pre で出す",
 			source: "#+begin_src sh\necho <a>\n#+end_src\n\n: 固定幅\n",
-			want:   "<pre>#+begin_src sh\necho &lt;a&gt;\n#+end_src</pre>\n<pre>: 固定幅</pre>\n",
+			want:   `<details class="src"><summary>sh</summary><pre><span class="kw">echo</span> &lt;a&gt;</pre></details>` + "\n<pre>: 固定幅</pre>\n",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

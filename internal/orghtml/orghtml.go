@@ -15,7 +15,7 @@ import (
 )
 
 // Render は source を HTML に組む。段落・リスト・表・見出し・コード表記・
-// 強調・link を組み、それ以外の要素は元の文字のまま pre で、object は元の
+// 強調・link・src block を組み、それ以外の要素は元の文字のまま pre で、object は元の
 // 文字のまま出す。id の link は resolveID が返す行き先への a にし、解決で
 // きなければ説明文だけを出す。
 func Render(source string, resolveID func(id string) (string, bool)) template.HTML {
@@ -50,6 +50,8 @@ func (r *renderer) element(n *org.Node) {
 		r.list(n)
 	case org.TypeTable:
 		r.table(n)
+	case org.TypeSrcBlock:
+		r.source(n.Source)
 	case org.TypePropertyDrawer:
 	default:
 		r.b.WriteString("<pre>")
