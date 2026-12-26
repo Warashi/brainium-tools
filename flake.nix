@@ -20,6 +20,7 @@
       commands = [
         "orglint"
         "orgparse"
+        "orgtangle"
         "notesearch"
         "notestatus"
         "notetree"
